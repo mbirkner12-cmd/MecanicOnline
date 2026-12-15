@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { Car, ChevronDown, ChevronRight, Wrench, LogOut, Calendar, Search, Gauge, FileText, CheckCircle, Clock, ExternalLink, AlertCircle, CalendarPlus, Send, X } from 'lucide-react';
+import { Car, ChevronDown, ChevronRight, ChevronLeft, Wrench, LogOut, Calendar, Search, Gauge, FileText, CheckCircle, Clock, ExternalLink, AlertCircle, CalendarPlus, Send, X } from 'lucide-react';
 
 interface OTCliente {
   id: number;
@@ -114,6 +114,10 @@ export default function ClientePortalPage() {
   const [turnoNuevoAnio, setTurnoNuevoAnio] = useState('');
   const [enviandoTurno, setEnviandoTurno] = useState(false);
   const [turnoEnviado, setTurnoEnviado] = useState(false);
+  const [calMes, setCalMes] = useState(() => {
+    const d = new Date();
+    return new Date(d.getFullYear(), d.getMonth(), 1);
+  });
 
   useEffect(() => {
     fetch('/api/auth/me')
@@ -271,22 +275,6 @@ export default function ClientePortalPage() {
             }`}
           >
             <Car className="size-3.5" /> Mis vehículos
-          </button>
-          <button
-            onClick={() => setPagina('pagos')}
-            className={`flex items-center gap-1.5 px-4 py-2.5 text-sm font-medium border-b-2 transition-colors -mb-px ${
-              pagina === 'pagos'
-                ? 'border-zinc-900 text-zinc-900'
-                : 'border-transparent text-zinc-400 hover:text-zinc-600'
-            }`}
-          >
-            <FileText className="size-3.5" />
-            Pagos
-            {(totalPendientePagos > 0 || totalCotsPendientes > 0) && (
-              <span className="ml-1 bg-amber-500 text-white text-[10px] font-bold rounded-full px-1.5 py-px leading-none">
-                {totalPendientePagos + totalCotsPendientes}
-              </span>
-            )}
           </button>
           <button
             onClick={() => setPagina('turnos')}
@@ -689,155 +677,78 @@ export default function ClientePortalPage() {
               <p className="text-zinc-500 text-sm mt-0.5">Solicite una fecha para traer su vehículo al taller. Le confirmaremos la disponibilidad.</p>
             </div>
 
-            {/* Formulario */}
-            <div className="bg-white rounded-xl border border-zinc-200 p-5 flex flex-col gap-4">
-              <p className="text-sm font-semibold text-zinc-700">Nueva solicitud</p>
-
-              {turnoEnviado && (
-                <div className="flex items-center gap-2 bg-green-50 border border-green-200 rounded-lg px-4 py-3 text-sm text-green-700">
-                  <CheckCircle className="size-4 shrink-0" />
-                  Solicitud enviada. Le avisaremos cuando el taller la confirme.
-                </div>
-              )}
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div className="flex flex-col gap-1">
-                  <label className="text-xs font-medium text-zinc-600">Fecha solicitada *</label>
-                  <input
-                    type="date"
-                    value={turnoFecha}
-                    min={new Date().toISOString().split('T')[0]}
-                    onChange={e => setTurnoFecha(e.target.value)}
-                    className="border border-zinc-200 rounded-lg px-3 py-2 text-sm outline-none focus:border-zinc-400 focus:ring-2 focus:ring-zinc-100 transition-colors"
-                  />
-                </div>
-                <div className="flex flex-col gap-1">
-                  <label className="text-xs font-medium text-zinc-600">Hora preferida <span className="text-zinc-400">(opcional)</span></label>
-                  <input
-                    type="time"
-                    value={turnoHora}
-                    onChange={e => setTurnoHora(e.target.value)}
-                    className="border border-zinc-200 rounded-lg px-3 py-2 text-sm outline-none focus:border-zinc-400 focus:ring-2 focus:ring-zinc-100 transition-colors"
-                  />
-                </div>
+            {/* Éxito */}
+            {turnoEnviado && (
+              <div className="flex items-center gap-2 bg-green-50 border border-green-200 rounded-xl px-4 py-3 text-sm text-green-700">
+                <CheckCircle className="size-4 shrink-0" />
+                Solicitud enviada. Le avisaremos cuando el taller la confirme.
               </div>
+            )}
 
-              <div className="flex flex-col gap-1">
-                <label className="text-xs font-medium text-zinc-600">Vehículo <span className="text-zinc-400">(opcional)</span></label>
-                <select
-                  value={turnoVehiculo}
-                  onChange={e => {
-                    setTurnoVehiculo(e.target.value);
-                    // Limpiar campos de vehículo nuevo al cambiar selección
-                    if (e.target.value !== 'nuevo') {
-                      setTurnoNuevaPatente('');
-                      setTurnoNuevaMarca('');
-                      setTurnoNuevoModelo('');
-                      setTurnoNuevoAnio('');
-                    }
-                  }}
-                  className="border border-zinc-200 rounded-lg px-3 py-2 text-sm outline-none focus:border-zinc-400 focus:ring-2 focus:ring-zinc-100 transition-colors bg-white"
-                >
-                  <option value="">Sin especificar</option>
-                  <option value="nuevo">+ Agregar vehículo nuevo</option>
-                  {vehiculos.map(v => (
-                    <option key={v.id} value={v.id}>
-                      {v.patente} · {v.marca} {v.modelo} {v.anio}
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              {turnoVehiculo === 'nuevo' && (
-                <div className="rounded-xl border border-zinc-200 bg-zinc-50 p-4 flex flex-col gap-3">
-                  <p className="text-xs font-semibold text-zinc-600">Datos del vehículo</p>
-                  <div className="grid grid-cols-2 gap-3">
-                    <div className="flex flex-col gap-1">
-                      <label className="text-xs font-medium text-zinc-600">Patente *</label>
-                      <input
-                        type="text"
-                        value={turnoNuevaPatente}
-                        onChange={e => {
-                          const val = e.target.value.toUpperCase().replace(/\s/g, '');
-                          setTurnoNuevaPatente(val);
-                          // Auto-rellenar si ya existe el vehículo
-                          const match = vehiculos.find(v => v.patente.toUpperCase() === val);
-                          if (match) {
-                            setTurnoNuevaMarca(match.marca);
-                            setTurnoNuevoModelo(match.modelo);
-                            setTurnoNuevoAnio(String(match.anio));
-                          }
-                        }}
-                        placeholder="Ej: ABCD12"
-                        maxLength={8}
-                        className="border border-zinc-200 rounded-lg px-3 py-2 text-sm outline-none focus:border-zinc-400 focus:ring-2 focus:ring-zinc-100 bg-white font-mono uppercase"
-                      />
-                      {/* Indicador si la patente ya está registrada */}
-                      {turnoNuevaPatente.length >= 5 && vehiculos.find(v => v.patente.toUpperCase() === turnoNuevaPatente) && (
-                        <p className="text-xs text-blue-600 flex items-center gap-1 mt-0.5">
-                          <CheckCircle className="size-3" /> Vehículo encontrado — datos rellenados
-                        </p>
-                      )}
-                    </div>
-                    <div className="flex flex-col gap-1">
-                      <label className="text-xs font-medium text-zinc-600">Año <span className="text-zinc-400">(opcional)</span></label>
-                      <input
-                        type="number"
-                        value={turnoNuevoAnio}
-                        onChange={e => setTurnoNuevoAnio(e.target.value)}
-                        placeholder="Ej: 2019"
-                        min={1960}
-                        max={new Date().getFullYear() + 1}
-                        className="border border-zinc-200 rounded-lg px-3 py-2 text-sm outline-none focus:border-zinc-400 focus:ring-2 focus:ring-zinc-100 bg-white"
-                      />
-                    </div>
+            {/* Calendario */}
+            {(() => {
+              const hoyStr = new Date().toISOString().split('T')[0];
+              const y = calMes.getFullYear();
+              const m = calMes.getMonth();
+              const daysInMonth = new Date(y, m + 1, 0).getDate();
+              const firstDow = new Date(y, m, 1).getDay();
+              const prevDisabled = y === new Date().getFullYear() && m <= new Date().getMonth();
+              const MESES = ['Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre'];
+              const DIAS_SEM = ['Dom','Lun','Mar','Mié','Jue','Vie','Sáb'];
+              return (
+                <div className="bg-white rounded-xl border border-zinc-200 overflow-hidden">
+                  {/* Navegación de mes */}
+                  <div className="flex items-center justify-between px-5 py-4 border-b border-zinc-100">
+                    <button
+                      onClick={() => setCalMes(new Date(y, m - 1, 1))}
+                      disabled={prevDisabled}
+                      className="p-1.5 rounded-lg hover:bg-zinc-100 disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
+                    >
+                      <ChevronLeft className="size-4 text-zinc-600" />
+                    </button>
+                    <span className="text-sm font-semibold text-zinc-800">{MESES[m]} {y}</span>
+                    <button
+                      onClick={() => setCalMes(new Date(y, m + 1, 1))}
+                      className="p-1.5 rounded-lg hover:bg-zinc-100 transition-colors"
+                    >
+                      <ChevronRight className="size-4 text-zinc-600" />
+                    </button>
                   </div>
-                  <div className="grid grid-cols-2 gap-3">
-                    <div className="flex flex-col gap-1">
-                      <label className="text-xs font-medium text-zinc-600">Marca *</label>
-                      <input
-                        type="text"
-                        value={turnoNuevaMarca}
-                        onChange={e => setTurnoNuevaMarca(e.target.value)}
-                        placeholder="Ej: Toyota"
-                        className="border border-zinc-200 rounded-lg px-3 py-2 text-sm outline-none focus:border-zinc-400 focus:ring-2 focus:ring-zinc-100 bg-white"
-                      />
-                    </div>
-                    <div className="flex flex-col gap-1">
-                      <label className="text-xs font-medium text-zinc-600">Modelo *</label>
-                      <input
-                        type="text"
-                        value={turnoNuevoModelo}
-                        onChange={e => setTurnoNuevoModelo(e.target.value)}
-                        placeholder="Ej: Corolla"
-                        className="border border-zinc-200 rounded-lg px-3 py-2 text-sm outline-none focus:border-zinc-400 focus:ring-2 focus:ring-zinc-100 bg-white"
-                      />
-                    </div>
+                  {/* Nombres de días */}
+                  <div className="grid grid-cols-7 px-4 pt-3 pb-1">
+                    {DIAS_SEM.map(d => (
+                      <div key={d} className="text-center text-xs font-medium text-zinc-400 py-1">{d}</div>
+                    ))}
+                  </div>
+                  {/* Días */}
+                  <div className="grid grid-cols-7 px-4 pb-5 gap-y-1">
+                    {Array.from({ length: firstDow }).map((_, i) => <div key={`e${i}`} />)}
+                    {Array.from({ length: daysInMonth }).map((_, i) => {
+                      const day = i + 1;
+                      const dateStr = `${y}-${String(m + 1).padStart(2,'0')}-${String(day).padStart(2,'0')}`;
+                      const isPast = dateStr < hoyStr;
+                      const isToday = dateStr === hoyStr;
+                      const isSelected = dateStr === turnoFecha;
+                      return (
+                        <button
+                          key={day}
+                          onClick={() => { if (!isPast) setTurnoFecha(dateStr); }}
+                          disabled={isPast}
+                          className={[
+                            'aspect-square flex items-center justify-center rounded-lg text-sm font-medium transition-colors mx-auto w-9 h-9',
+                            isPast ? 'text-zinc-300 cursor-not-allowed' : 'hover:bg-zinc-100 cursor-pointer text-zinc-800',
+                            isToday && !isSelected ? 'ring-2 ring-zinc-900 ring-inset' : '',
+                            isSelected ? 'bg-zinc-900 text-white hover:bg-zinc-800' : '',
+                          ].join(' ')}
+                        >
+                          {day}
+                        </button>
+                      );
+                    })}
                   </div>
                 </div>
-              )}
-
-              <div className="flex flex-col gap-1">
-                <label className="text-xs font-medium text-zinc-600">Motivo del ingreso *</label>
-                <textarea
-                  value={turnoMotivo}
-                  onChange={e => setTurnoMotivo(e.target.value)}
-                  placeholder="Ej: Cambio de aceite y filtros, revisión de frenos..."
-                  rows={3}
-                  className="border border-zinc-200 rounded-lg px-3 py-2 text-sm outline-none focus:border-zinc-400 focus:ring-2 focus:ring-zinc-100 transition-colors resize-none"
-                />
-              </div>
-
-              <button
-                onClick={handleEnviarTurno}
-                disabled={enviandoTurno || !turnoFecha || !turnoMotivo.trim() ||
-                  (turnoVehiculo === 'nuevo' && (!turnoNuevaPatente.trim() || !turnoNuevaMarca.trim() || !turnoNuevoModelo.trim()))}
-                className="flex items-center justify-center gap-2 bg-zinc-900 text-white rounded-lg px-5 py-2.5 text-sm font-medium hover:bg-zinc-800 transition-colors disabled:opacity-40 disabled:cursor-not-allowed self-start"
-              >
-                <Send className="size-3.5" />
-                {enviandoTurno ? 'Enviando...' : 'Enviar solicitud'}
-              </button>
-            </div>
+              );
+            })()}
 
             {/* Historial de solicitudes */}
             {solicitudes.length > 0 && (
@@ -898,6 +809,144 @@ export default function ClientePortalPage() {
           </>
         )}
       </main>
+
+      {/* Modal de solicitud de turno */}
+      {turnoFecha && (
+        <div
+          className="fixed inset-0 z-40 flex items-end sm:items-center justify-center bg-black/50 p-4"
+          onClick={e => { if (e.target === e.currentTarget) setTurnoFecha(''); }}
+        >
+          <div className="bg-white rounded-2xl w-full max-w-lg flex flex-col gap-4 p-5 shadow-2xl max-h-[90vh] overflow-y-auto">
+            <div className="flex items-center justify-between">
+              <p className="text-sm font-semibold text-zinc-800">
+                {new Date(turnoFecha + 'T00:00:00').toLocaleDateString('es-CL', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}
+              </p>
+              <button onClick={() => setTurnoFecha('')} className="text-zinc-400 hover:text-zinc-700 transition-colors">
+                <X className="size-4" />
+              </button>
+            </div>
+
+            <div className="flex flex-col gap-1">
+              <label className="text-xs font-medium text-zinc-600">Hora preferida <span className="text-zinc-400">(opcional)</span></label>
+              <input
+                type="time"
+                value={turnoHora}
+                onChange={e => setTurnoHora(e.target.value)}
+                className="border border-zinc-200 rounded-lg px-3 py-2 text-sm outline-none focus:border-zinc-400 focus:ring-2 focus:ring-zinc-100 transition-colors"
+              />
+            </div>
+
+            <div className="flex flex-col gap-1">
+              <label className="text-xs font-medium text-zinc-600">Vehículo <span className="text-zinc-400">(opcional)</span></label>
+              <select
+                value={turnoVehiculo}
+                onChange={e => {
+                  setTurnoVehiculo(e.target.value);
+                  if (e.target.value !== 'nuevo') {
+                    setTurnoNuevaPatente(''); setTurnoNuevaMarca('');
+                    setTurnoNuevoModelo(''); setTurnoNuevoAnio('');
+                  }
+                }}
+                className="border border-zinc-200 rounded-lg px-3 py-2 text-sm outline-none focus:border-zinc-400 focus:ring-2 focus:ring-zinc-100 transition-colors bg-white"
+              >
+                <option value="">Sin especificar</option>
+                <option value="nuevo">+ Agregar vehículo nuevo</option>
+                {vehiculos.map(v => (
+                  <option key={v.id} value={v.id}>{v.patente} · {v.marca} {v.modelo} {v.anio}</option>
+                ))}
+              </select>
+            </div>
+
+            {turnoVehiculo === 'nuevo' && (
+              <div className="rounded-xl border border-zinc-200 bg-zinc-50 p-4 flex flex-col gap-3">
+                <p className="text-xs font-semibold text-zinc-600">Datos del vehículo</p>
+                <div className="grid grid-cols-2 gap-3">
+                  <div className="flex flex-col gap-1">
+                    <label className="text-xs font-medium text-zinc-600">Patente *</label>
+                    <input
+                      type="text"
+                      value={turnoNuevaPatente}
+                      onChange={e => {
+                        const val = e.target.value.toUpperCase().replace(/\s/g, '');
+                        setTurnoNuevaPatente(val);
+                        const match = vehiculos.find(v => v.patente.toUpperCase() === val);
+                        if (match) {
+                          setTurnoNuevaMarca(match.marca);
+                          setTurnoNuevoModelo(match.modelo);
+                          setTurnoNuevoAnio(String(match.anio));
+                        }
+                      }}
+                      placeholder="Ej: ABCD12"
+                      maxLength={8}
+                      className="border border-zinc-200 rounded-lg px-3 py-2 text-sm outline-none focus:border-zinc-400 focus:ring-2 focus:ring-zinc-100 bg-white font-mono uppercase"
+                    />
+                    {turnoNuevaPatente.length >= 5 && vehiculos.find(v => v.patente.toUpperCase() === turnoNuevaPatente) && (
+                      <p className="text-xs text-blue-600 flex items-center gap-1 mt-0.5">
+                        <CheckCircle className="size-3" /> Vehículo encontrado — datos rellenados
+                      </p>
+                    )}
+                  </div>
+                  <div className="flex flex-col gap-1">
+                    <label className="text-xs font-medium text-zinc-600">Año <span className="text-zinc-400">(opcional)</span></label>
+                    <input
+                      type="number"
+                      value={turnoNuevoAnio}
+                      onChange={e => setTurnoNuevoAnio(e.target.value)}
+                      placeholder="Ej: 2019"
+                      min={1960}
+                      max={new Date().getFullYear() + 1}
+                      className="border border-zinc-200 rounded-lg px-3 py-2 text-sm outline-none focus:border-zinc-400 focus:ring-2 focus:ring-zinc-100 bg-white"
+                    />
+                  </div>
+                </div>
+                <div className="grid grid-cols-2 gap-3">
+                  <div className="flex flex-col gap-1">
+                    <label className="text-xs font-medium text-zinc-600">Marca *</label>
+                    <input
+                      type="text"
+                      value={turnoNuevaMarca}
+                      onChange={e => setTurnoNuevaMarca(e.target.value)}
+                      placeholder="Ej: Toyota"
+                      className="border border-zinc-200 rounded-lg px-3 py-2 text-sm outline-none focus:border-zinc-400 focus:ring-2 focus:ring-zinc-100 bg-white"
+                    />
+                  </div>
+                  <div className="flex flex-col gap-1">
+                    <label className="text-xs font-medium text-zinc-600">Modelo *</label>
+                    <input
+                      type="text"
+                      value={turnoNuevoModelo}
+                      onChange={e => setTurnoNuevoModelo(e.target.value)}
+                      placeholder="Ej: Corolla"
+                      className="border border-zinc-200 rounded-lg px-3 py-2 text-sm outline-none focus:border-zinc-400 focus:ring-2 focus:ring-zinc-100 bg-white"
+                    />
+                  </div>
+                </div>
+              </div>
+            )}
+
+            <div className="flex flex-col gap-1">
+              <label className="text-xs font-medium text-zinc-600">Motivo del ingreso *</label>
+              <textarea
+                value={turnoMotivo}
+                onChange={e => setTurnoMotivo(e.target.value)}
+                placeholder="Ej: Cambio de aceite y filtros, revisión de frenos..."
+                rows={3}
+                className="border border-zinc-200 rounded-lg px-3 py-2 text-sm outline-none focus:border-zinc-400 focus:ring-2 focus:ring-zinc-100 transition-colors resize-none"
+              />
+            </div>
+
+            <button
+              onClick={handleEnviarTurno}
+              disabled={enviandoTurno || !turnoMotivo.trim() ||
+                (turnoVehiculo === 'nuevo' && (!turnoNuevaPatente.trim() || !turnoNuevaMarca.trim() || !turnoNuevoModelo.trim()))}
+              className="flex items-center justify-center gap-2 bg-zinc-900 text-white rounded-xl px-5 py-3 text-sm font-medium hover:bg-zinc-800 transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
+            >
+              <Send className="size-3.5" />
+              {enviandoTurno ? 'Enviando...' : 'Enviar solicitud'}
+            </button>
+          </div>
+        </div>
+      )}
 
       {/* Visor de documentos inline */}
       {boletaViewer && (

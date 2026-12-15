@@ -90,6 +90,15 @@ function formatCLP(n: number) {
   return new Intl.NumberFormat('es-CL', { style: 'currency', currency: 'CLP', minimumFractionDigits: 0 }).format(Math.round(n));
 }
 
+async function abrirBoleta(otId: number) {
+  const res = await fetch(`/api/ordenes-trabajo/${otId}/boleta`);
+  if (!res.ok) return;
+  const blob = await res.blob();
+  const url = URL.createObjectURL(blob);
+  window.open(url, '_blank');
+  setTimeout(() => URL.revokeObjectURL(url), 60_000);
+}
+
 export default function ClientePortalPage() {
   const [vehiculos, setVehiculos] = useState<VehiculoCliente[]>([]);
   const [loading, setLoading] = useState(true);
@@ -593,12 +602,13 @@ export default function ClientePortalPage() {
                                   <span className="text-base font-bold text-zinc-800">{formatCLP(ot.cot_total)}</span>
                                 )}
                                 {ot.boleta_url && (
-                                  <a href={`/api/ordenes-trabajo/${ot.id}/boleta`} target="_blank" rel="noopener noreferrer"
+                                  <button
+                                    onClick={() => abrirBoleta(ot.id)}
                                     className="flex items-center gap-1 text-xs text-zinc-400 hover:text-zinc-700 transition-colors">
                                     <FileText className="size-3" />
                                     {ot.tipo_documento === 'factura' ? 'Ver factura' : 'Ver boleta'}
                                     <ExternalLink className="size-2.5" />
-                                  </a>
+                                  </button>
                                 )}
                               </div>
                             </div>

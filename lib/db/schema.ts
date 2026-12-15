@@ -165,6 +165,7 @@ export const ordenes_trabajo = sqliteTable('ordenes_trabajo', {
   tipo_documento: text('tipo_documento', { enum: ['boleta', 'factura'] }).default('boleta').notNull(),
   boleta_url: text('boleta_url'),
   plazo_pago: text('plazo_pago'),
+  incluir_en_eerr: integer('incluir_en_eerr', { mode: 'boolean' }).default(false).notNull(),
   categorias: text('categorias'),
   created_at: text('created_at').default(sql`(datetime('now'))`).notNull(),
   updated_at: text('updated_at').default(sql`(datetime('now'))`).notNull(),

@@ -181,6 +181,7 @@ export async function PUT(
       tipo_documento?: 'boleta' | 'factura';
       boleta_url?: string | null;
       plazo_pago?: string | null;
+      incluir_en_eerr?: boolean;
       categorias?: string[] | null;
       estado?: 'creada' | 'en_reparacion' | 'listo_para_entregar' | 'entregado';
     };
@@ -259,6 +260,9 @@ export async function PUT(
     }
     if (body.plazo_pago !== undefined) {
       updateFields.plazo_pago = body.plazo_pago;
+    }
+    if (body.incluir_en_eerr !== undefined) {
+      updateFields.incluir_en_eerr = body.incluir_en_eerr;
     }
     if (body.categorias !== undefined) {
       updateFields.categorias = body.categorias === null ? null : JSON.stringify(body.categorias);

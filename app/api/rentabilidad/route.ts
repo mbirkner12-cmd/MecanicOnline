@@ -35,6 +35,7 @@ export async function GET() {
         cot_mo_detalle: cotizaciones.mano_de_obra_detalle,
         cot_retiro: cotizaciones.retiro_entrega_monto,
         cot_repuestos: cotizaciones.repuestos,
+        incluir_en_eerr: ordenes_trabajo.incluir_en_eerr,
       })
       .from(ordenes_trabajo)
       .leftJoin(cotizaciones, eq(ordenes_trabajo.cotizacion_id, cotizaciones.id))

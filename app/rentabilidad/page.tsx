@@ -31,6 +31,7 @@ interface OTRow {
   cot_mo_detalle: string | null;
   cot_retiro: number | null;
   cot_repuestos: string | null;
+  incluir_en_eerr: boolean;
 }
 
 interface RepuestoDetalle {
@@ -270,16 +271,29 @@ export default function RentabilidadPage() {
     return map;
   }, [data]);
 
-  // OTs con al menos un costo de repuestos o una factura asignada (para Estado de Resultados)
+  // OTs incluidas en el Estado de Resultados
   const otsParaEE = useMemo(() => {
     if (!data) return [];
     return otsFiltradas.filter(ot => {
+      if (ot.incluir_en_eerr) return true;
       const tieneRepsCosto = (data.costoRepuestosPorOT[ot.id]?.costo ?? 0) > 0
         || ot.costo_repuestos_override !== null;
       const tieneFactura = (facturasMap[ot.id]?.length ?? 0) > 0;
       return tieneRepsCosto || tieneFactura;
     });
   }, [data, otsFiltradas, facturasMap]);
+
+  const toggleEERR = async (otId: number, incluir: boolean) => {
+    setData(prev => prev ? {
+      ...prev,
+      ots: prev.ots.map(o => o.id === otId ? { ...o, incluir_en_eerr: incluir } : o),
+    } : prev);
+    await fetch(`/api/ordenes-trabajo/${otId}`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ incluir_en_eerr: incluir }),
+    });
+  };
 
   // Calcular agregados (para cards resumen — usa todas las OTs filtradas)
   const stats = useMemo(() => {
@@ -1029,9 +1043,28 @@ export default function RentabilidadPage() {
                           {ot.numero}
                         </Link>
                         {excluida && (
-                          <div className="flex items-center gap-1 mt-0.5" title="Sin costo de repuestos ni facturas — no incluida en el Estado de Resultados">
+                          <div className="flex items-center gap-1 mt-0.5">
                             <AlertTriangle className="h-3 w-3 text-amber-500 flex-shrink-0" />
-                            <span className="text-[10px] text-amber-600 font-medium leading-tight">No incluida en EE</span>
+                            <span className="text-[10px] text-amber-600 font-medium leading-tight">No en EERR</span>
+                            <button
+                              onClick={() => toggleEERR(ot.id, true)}
+                              className="text-[10px] text-blue-600 hover:text-blue-800 underline font-medium leading-tight"
+                              title="Incluir manualmente en el Estado de Resultados"
+                            >
+                              Incluir
+                            </button>
+                          </div>
+                        )}
+                        {!excluida && ot.incluir_en_eerr && (
+                          <div className="flex items-center gap-1 mt-0.5">
+                            <span className="text-[10px] text-blue-600 font-medium leading-tight">EERR manual</span>
+                            <button
+                              onClick={() => toggleEERR(ot.id, false)}
+                              className="text-[10px] text-zinc-400 hover:text-zinc-600 underline font-medium leading-tight"
+                              title="Quitar inclusión manual"
+                            >
+                              Quitar
+                            </button>
                           </div>
                         )}
                       </td>

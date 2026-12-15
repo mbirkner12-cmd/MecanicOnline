@@ -593,7 +593,7 @@ export default function ClientePortalPage() {
                                   <span className="text-base font-bold text-zinc-800">{formatCLP(ot.cot_total)}</span>
                                 )}
                                 {ot.boleta_url && (
-                                  <a href={ot.boleta_url} target="_blank" rel="noopener noreferrer"
+                                  <a href={`/api/ordenes-trabajo/${ot.id}/boleta`} target="_blank" rel="noopener noreferrer"
                                     className="flex items-center gap-1 text-xs text-zinc-400 hover:text-zinc-700 transition-colors">
                                     <FileText className="size-3" />
                                     {ot.tipo_documento === 'factura' ? 'Ver factura' : 'Ver boleta'}

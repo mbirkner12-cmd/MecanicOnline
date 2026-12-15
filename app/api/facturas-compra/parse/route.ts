@@ -1,8 +1,5 @@
 import { NextResponse } from 'next/server';
-import { put } from '@vercel/blob';
 import Anthropic from '@anthropic-ai/sdk';
-import crypto from 'crypto';
-import path from 'path';
 
 const anthropic = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY });
 
@@ -31,14 +28,10 @@ export async function POST(request: Request) {
       );
     }
 
-    // Upload to Vercel Blob
-    const ext = path.extname(file.name.toLowerCase()) || (file.type === 'application/pdf' ? '.pdf' : '.jpg');
-    const uniqueName = `facturas/${Date.now()}-${crypto.randomUUID()}${ext}`;
-    const blob = await put(uniqueName, file, { access: 'public' });
-
-    // Read file as base64 for Claude
+    // Read file as base64 for Claude and for storage
     const arrayBuffer = await file.arrayBuffer();
     const base64Data = Buffer.from(arrayBuffer).toString('base64');
+    const dataUrl = `data:${file.type};base64,${base64Data}`;
 
     // Build repuestos string for prompt
     let repuestosStr = '[]';
@@ -133,7 +126,7 @@ Estructura exacta del JSON:
 
     const extracted = JSON.parse(jsonMatch[0]);
 
-    return NextResponse.json({ extracted, pdf_url: blob.url });
+    return NextResponse.json({ extracted, pdf_url: dataUrl });
   } catch (error) {
     console.error('POST /api/facturas-compra/parse error:', error);
     return NextResponse.json({ error: 'Error al procesar la factura' }, { status: 500 });

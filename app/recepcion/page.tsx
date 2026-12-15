@@ -97,6 +97,8 @@ export default function RecepcionPage() {
           mecanico_id: values.mecanico_id ? Number(values.mecanico_id) : null,
           puesto_id: values.puesto_id ? Number(values.puesto_id) : null,
           motivo_ingreso: values.motivo_ingreso || null,
+          km_proxima_mantencion: values.km_proxima_mantencion ? Number(values.km_proxima_mantencion) : null,
+          proxima_mantencion_nota: values.proxima_mantencion_nota || null,
         }),
       });
 

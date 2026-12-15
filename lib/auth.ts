@@ -8,8 +8,9 @@ export interface SessionPayload {
   userId: number;
   username: string;
   nombre: string;
-  rol: 'jefe' | 'mecanico';
+  rol: 'jefe' | 'mecanico' | 'cliente';
   mecanicoId: number | null;
+  clienteId: number | null;
   permisos: string[];
 }
 

@@ -25,6 +25,8 @@ export async function GET(
         estado: recepciones.estado,
         diagnostico_mecanico: recepciones.diagnostico_mecanico,
         motivo_ingreso: recepciones.motivo_ingreso,
+        km_proxima_mantencion: recepciones.km_proxima_mantencion,
+        proxima_mantencion_nota: recepciones.proxima_mantencion_nota,
         created_at: recepciones.created_at,
         updated_at: recepciones.updated_at,
         vehiculo: {
@@ -99,6 +101,8 @@ export async function PUT(
       estado,
       diagnostico_mecanico,
       motivo_ingreso,
+      km_proxima_mantencion,
+      proxima_mantencion_nota,
     } = body;
 
     const updateData: Partial<typeof recepciones.$inferInsert> = {
@@ -121,6 +125,8 @@ export async function PUT(
     if (estado !== undefined) updateData.estado = estado;
     if (diagnostico_mecanico !== undefined) updateData.diagnostico_mecanico = diagnostico_mecanico || null;
     if (motivo_ingreso !== undefined) updateData.motivo_ingreso = motivo_ingreso || null;
+    if (km_proxima_mantencion !== undefined) updateData.km_proxima_mantencion = km_proxima_mantencion ? Number(km_proxima_mantencion) : null;
+    if (proxima_mantencion_nota !== undefined) updateData.proxima_mantencion_nota = proxima_mantencion_nota || null;
 
     const [updated] = await db
       .update(recepciones)

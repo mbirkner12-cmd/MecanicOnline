@@ -1,8 +1,5 @@
 import { NextResponse } from 'next/server';
-import { put } from '@vercel/blob';
 import Anthropic from '@anthropic-ai/sdk';
-import crypto from 'crypto';
-import path from 'path';
 
 const anthropic = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY });
 
@@ -18,15 +15,9 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: 'Solo se aceptan imágenes JPG, PNG o WEBP' }, { status: 400 });
     }
 
-    const ext = path.extname(file.name.toLowerCase()) || '.jpg';
-    const uniqueName = `gastos/${Date.now()}-${crypto.randomUUID()}${ext}`;
-
     const arrayBuffer = await file.arrayBuffer();
-
-    const [blob, base64Data] = await Promise.all([
-      put(uniqueName, file, { access: 'public' }),
-      Promise.resolve(Buffer.from(arrayBuffer).toString('base64')),
-    ]);
+    const base64Data = Buffer.from(arrayBuffer).toString('base64');
+    const dataUrl = `data:${file.type};base64,${base64Data}`;
 
     const message = await anthropic.messages.create({
       model: 'claude-sonnet-4-6',
@@ -64,7 +55,7 @@ export async function POST(request: Request) {
     const extracted = jsonMatch ? JSON.parse(jsonMatch[0]) : { descripcion: null, monto: 0 };
 
     return NextResponse.json({
-      foto_url: blob.url,
+      foto_url: dataUrl,
       descripcion: extracted.descripcion ?? null,
       monto: Number(extracted.monto) || 0,
     });

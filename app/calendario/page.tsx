@@ -62,17 +62,16 @@ const TIPO_CONFIG: Record<
 interface OTCalendario {
   id: number;
   numero: string;
-  fecha: string; // fecha_estimada_inicio YYYY-MM-DD
+  fecha: string; // YYYY-MM-DD
   patente: string;
   recepcion_id: number | null;
   estado: string;
+  iniciada: boolean; // tiene fecha_hora_inicio real
 }
 
 const OT_CONFIG = {
-  bgCls: "bg-cyan-100",
-  textCls: "text-cyan-700",
-  dotCls: "bg-cyan-500",
-  label: "OT Programada",
+  programada: { bgCls: "bg-cyan-100", textCls: "text-cyan-700", dotCls: "bg-cyan-500", label: "OT Programada" },
+  iniciada: { bgCls: "bg-violet-100", textCls: "text-violet-700", dotCls: "bg-violet-500", label: "OT Iniciada" },
 };
 
 const DIAS_SEMANA = ["Lun", "Mar", "Mié", "Jue", "Vie", "Sáb", "Dom"];
@@ -125,19 +124,24 @@ export default function CalendarioPage() {
           id: number;
           numero: string;
           fecha_estimada_inicio: string | null;
+          fecha_hora_inicio: string | null;
           recepcion_id: number | null;
           estado: string;
           vehiculo: { patente: string } | null;
         }>;
         const ots: OTCalendario[] = otData
-          .filter((ot) => ot.fecha_estimada_inicio && ot.estado !== "entregado")
+          .filter((ot) =>
+            ot.fecha_hora_inicio ||
+            (ot.fecha_estimada_inicio && ot.estado !== "entregado")
+          )
           .map((ot) => ({
             id: ot.id,
             numero: ot.numero,
-            fecha: ot.fecha_estimada_inicio!.slice(0, 10),
+            fecha: (ot.fecha_hora_inicio ?? ot.fecha_estimada_inicio)!.slice(0, 10),
             patente: ot.vehiculo?.patente ?? "—",
             recepcion_id: ot.recepcion_id,
             estado: ot.estado,
+            iniciada: !!ot.fecha_hora_inicio,
           }));
         setOtsCalendario(ots);
       }
@@ -257,6 +261,10 @@ export default function CalendarioPage() {
           <span className="w-1.5 h-1.5 rounded-full bg-cyan-500" />
           OT Programada
         </span>
+        <span className="inline-flex items-center gap-1.5 text-xs px-2 py-1 rounded-full font-medium bg-violet-100 text-violet-700">
+          <span className="w-1.5 h-1.5 rounded-full bg-violet-500" />
+          OT Iniciada
+        </span>
         {(Object.keys(TIPO_CONFIG) as TipoEvento[]).map((tipo) => {
           const cfg = TIPO_CONFIG[tipo];
           return (
@@ -344,14 +352,17 @@ export default function CalendarioPage() {
                               {ev.titulo}
                             </div>
                           ))}
-                          {dayOTItems.slice(0, Math.max(0, 3 - dayEvents.length)).map((ot) => (
-                            <div
-                              key={`ot-${ot.id}`}
-                              className="text-xs px-1.5 py-0.5 rounded truncate bg-cyan-100 text-cyan-700"
-                            >
-                              {ot.numero} · {ot.patente}
-                            </div>
-                          ))}
+                          {dayOTItems.slice(0, Math.max(0, 3 - dayEvents.length)).map((ot) => {
+                            const cfg = ot.iniciada ? OT_CONFIG.iniciada : OT_CONFIG.programada;
+                            return (
+                              <div
+                                key={`ot-${ot.id}`}
+                                className={`text-xs px-1.5 py-0.5 rounded truncate ${cfg.bgCls} ${cfg.textCls}`}
+                              >
+                                {ot.numero} · {ot.patente}
+                              </div>
+                            );
+                          })}
                           {totalItems > 3 && (
                             <div className="text-xs text-zinc-400 px-1.5">
                               +{totalItems - 3} más
@@ -381,11 +392,13 @@ export default function CalendarioPage() {
           {selectedOTs.length > 0 && (
             <div className="space-y-2 mb-3">
               <p className="text-xs font-semibold text-zinc-500 uppercase tracking-wide">Órdenes de trabajo</p>
-              {selectedOTs.map((ot) => (
-                <div key={`ot-${ot.id}`} className="flex items-center gap-2 p-2.5 rounded-lg border border-cyan-100 bg-cyan-50/60">
-                  <span className="inline-flex items-center gap-1 text-xs px-2 py-0.5 rounded-full font-medium shrink-0 bg-cyan-100 text-cyan-700">
-                    <span className="w-1.5 h-1.5 rounded-full bg-cyan-500" />
-                    {ot.recepcion_id ? "OT activa" : "Programada"}
+              {selectedOTs.map((ot) => {
+                const cfg = ot.iniciada ? OT_CONFIG.iniciada : OT_CONFIG.programada;
+                return (
+                <div key={`ot-${ot.id}`} className={`flex items-center gap-2 p-2.5 rounded-lg border ${ot.iniciada ? 'border-violet-100 bg-violet-50/60' : 'border-cyan-100 bg-cyan-50/60'}`}>
+                  <span className={`inline-flex items-center gap-1 text-xs px-2 py-0.5 rounded-full font-medium shrink-0 ${cfg.bgCls} ${cfg.textCls}`}>
+                    <span className={`w-1.5 h-1.5 rounded-full ${cfg.dotCls}`} />
+                    {ot.iniciada ? "Iniciada" : "Programada"}
                   </span>
                   <div className="flex-1 min-w-0">
                     <p className="text-sm font-medium text-zinc-800">{ot.numero}</p>
@@ -393,14 +406,15 @@ export default function CalendarioPage() {
                   </div>
                   <Link
                     href={`/ordenes-trabajo/${ot.id}`}
-                    className="shrink-0 p-1 rounded hover:bg-cyan-100 text-cyan-600 transition-colors"
+                    className={`shrink-0 p-1 rounded transition-colors ${ot.iniciada ? 'hover:bg-violet-100 text-violet-600' : 'hover:bg-cyan-100 text-cyan-600'}`}
                     title="Ver OT"
                     onClick={() => setDialogOpen(false)}
                   >
                     <ExternalLink className="w-4 h-4" />
                   </Link>
                 </div>
-              ))}
+                );
+              })}
             </div>
           )}
 

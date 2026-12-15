@@ -53,6 +53,7 @@ async function getOTById(id: number) {
       pagado: ordenes_trabajo.pagado,
       boleta_creada: ordenes_trabajo.boleta_creada,
       tipo_documento: ordenes_trabajo.tipo_documento,
+      categorias: ordenes_trabajo.categorias,
       estado: ordenes_trabajo.estado,
       created_at: ordenes_trabajo.created_at,
       updated_at: ordenes_trabajo.updated_at,
@@ -178,6 +179,9 @@ export async function PUT(
       pagado?: boolean;
       boleta_creada?: boolean;
       tipo_documento?: 'boleta' | 'factura';
+      boleta_url?: string | null;
+      plazo_pago?: string | null;
+      categorias?: string[] | null;
       estado?: 'creada' | 'en_reparacion' | 'listo_para_entregar' | 'entregado';
     };
 
@@ -249,6 +253,15 @@ export async function PUT(
     }
     if (body.boleta_creada !== undefined) {
       updateFields.boleta_creada = body.boleta_creada;
+    }
+    if (body.boleta_url !== undefined) {
+      updateFields.boleta_url = body.boleta_url;
+    }
+    if (body.plazo_pago !== undefined) {
+      updateFields.plazo_pago = body.plazo_pago;
+    }
+    if (body.categorias !== undefined) {
+      updateFields.categorias = body.categorias === null ? null : JSON.stringify(body.categorias);
     }
     if (body.costo_total_override !== undefined) {
       updateFields.costo_total_override = body.costo_total_override;

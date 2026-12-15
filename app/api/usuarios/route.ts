@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { db } from '@/lib/db';
-import { usuarios, mecanicos } from '@/lib/db/schema';
+import { usuarios, mecanicos, clientes } from '@/lib/db/schema';
 import { eq } from 'drizzle-orm';
 import bcrypt from 'bcryptjs';
 
@@ -13,6 +13,7 @@ export async function GET() {
         username: usuarios.username,
         rol: usuarios.rol,
         mecanico_id: usuarios.mecanico_id,
+        cliente_id: usuarios.cliente_id,
         activo: usuarios.activo,
         permisos: usuarios.permisos,
         created_at: usuarios.created_at,
@@ -21,9 +22,14 @@ export async function GET() {
           nombre: mecanicos.nombre,
           rut: mecanicos.rut,
         },
+        cliente: {
+          id: clientes.id,
+          nombre: clientes.nombre,
+        },
       })
       .from(usuarios)
       .leftJoin(mecanicos, eq(usuarios.mecanico_id, mecanicos.id))
+      .leftJoin(clientes, eq(usuarios.cliente_id, clientes.id))
       .orderBy(usuarios.created_at);
 
     return NextResponse.json(result);
@@ -39,12 +45,13 @@ export async function POST(request: Request) {
       nombre: string;
       username: string;
       password: string;
-      rol: 'jefe' | 'mecanico';
+      rol: 'jefe' | 'mecanico' | 'cliente';
       mecanico_id?: number | null;
+      cliente_id?: number | null;
       permisos?: string[];
     };
 
-    const { nombre, username, password, rol, mecanico_id } = body;
+    const { nombre, username, password, rol, mecanico_id, cliente_id } = body;
 
     if (!nombre || !username || !password || !rol) {
       return NextResponse.json(
@@ -63,6 +70,7 @@ export async function POST(request: Request) {
         password_hash,
         rol,
         mecanico_id: mecanico_id ?? null,
+        cliente_id: cliente_id ?? null,
         activo: true,
         permisos: JSON.stringify(body.permisos ?? []),
       })

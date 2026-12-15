@@ -14,8 +14,9 @@ export async function PUT(
       nombre?: string;
       username?: string;
       password?: string;
-      rol?: 'jefe' | 'mecanico';
+      rol?: 'jefe' | 'mecanico' | 'cliente';
       mecanico_id?: number | null;
+      cliente_id?: number | null;
       activo?: boolean;
       permisos?: string[];
     };
@@ -26,6 +27,7 @@ export async function PUT(
     if (body.username !== undefined) updateData.username = body.username;
     if (body.rol !== undefined) updateData.rol = body.rol;
     if (body.mecanico_id !== undefined) updateData.mecanico_id = body.mecanico_id ?? null;
+    if (body.cliente_id !== undefined) updateData.cliente_id = body.cliente_id ?? null;
     if (body.activo !== undefined) updateData.activo = body.activo;
     if (body.permisos !== undefined) updateData.permisos = JSON.stringify(body.permisos);
     if (body.password) {

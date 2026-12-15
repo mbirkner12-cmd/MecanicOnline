@@ -1,15 +1,13 @@
 import { NextResponse } from 'next/server';
-import { db } from '@/lib/db';
-import { cotizaciones, vehiculos, clientes, recepciones } from '@/lib/db/schema';
-import { eq } from 'drizzle-orm';
-// @ts-ignore
-import { renderToBuffer } from '@react-pdf/renderer';
-import { CotizacionDocument, type RepuestoItem } from '@/lib/pdf/cotizacion';
-import React from 'react';
-import { put } from '@vercel/blob';
+import { createHmac } from 'crypto';
+
+function makeToken(id: number): string {
+  const secret = process.env.JWT_SECRET ?? 'mecaniconline-secret-key-2024';
+  return createHmac('sha256', secret).update(`cot-pdf-${id}`).digest('hex').slice(0, 24);
+}
 
 export async function POST(
-  _request: Request,
+  request: Request,
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
@@ -19,94 +17,13 @@ export async function POST(
       return NextResponse.json({ error: 'ID inválido' }, { status: 400 });
     }
 
-    const result = await db
-      .select({
-        id: cotizaciones.id,
-        numero: cotizaciones.numero,
-        recepcion_id: cotizaciones.recepcion_id,
-        vehiculo_id: cotizaciones.vehiculo_id,
-        cliente_id: cotizaciones.cliente_id,
-        mano_de_obra_detalle: cotizaciones.mano_de_obra_detalle,
-        mano_de_obra_monto: cotizaciones.mano_de_obra_monto,
-        repuestos: cotizaciones.repuestos,
-        recomendaciones: cotizaciones.recomendaciones,
-        retiro_entrega_monto: cotizaciones.retiro_entrega_monto,
-        total: cotizaciones.total,
-        estado: cotizaciones.estado,
-        created_at: cotizaciones.created_at,
-        updated_at: cotizaciones.updated_at,
-        vehiculo: {
-          id: vehiculos.id,
-          patente: vehiculos.patente,
-          marca: vehiculos.marca,
-          modelo: vehiculos.modelo,
-          anio: vehiculos.anio,
-          kilometraje_actual: vehiculos.kilometraje_actual,
-        },
-        cliente: {
-          id: clientes.id,
-          rut: clientes.rut,
-          nombre: clientes.nombre,
-          telefono: clientes.telefono,
-          correo: clientes.correo,
-        },
-        recepcion: {
-          id: recepciones.id,
-          estado: recepciones.estado,
-          kilometraje: recepciones.kilometraje,
-          fecha_hora_ingreso: recepciones.fecha_hora_ingreso,
-        },
-      })
-      .from(cotizaciones)
-      .leftJoin(vehiculos, eq(cotizaciones.vehiculo_id, vehiculos.id))
-      .leftJoin(clientes, eq(cotizaciones.cliente_id, clientes.id))
-      .leftJoin(recepciones, eq(cotizaciones.recepcion_id, recepciones.id))
-      .where(eq(cotizaciones.id, numId))
-      .limit(1);
+    const origin = new URL(request.url).origin;
+    const token = makeToken(numId);
+    const url = `${origin}/api/cotizaciones/${numId}/pdf-public?t=${token}`;
 
-    if (!result[0]) {
-      return NextResponse.json({ error: 'Cotización no encontrada' }, { status: 404 });
-    }
-
-    const row = result[0];
-
-    let repuestos: RepuestoItem[] = [];
-    try { repuestos = JSON.parse(row.repuestos) as RepuestoItem[]; } catch { repuestos = []; }
-
-    let recomendaciones: RepuestoItem[] = [];
-    try { recomendaciones = JSON.parse(row.recomendaciones ?? '[]') as RepuestoItem[]; } catch { recomendaciones = []; }
-
-    // @ts-ignore
-    const pdfBuffer = await renderToBuffer(
-      // @ts-ignore
-      React.createElement(CotizacionDocument, {
-        data: {
-          id: row.id,
-          numero: row.numero,
-          created_at: row.created_at,
-          mano_de_obra_detalle: row.mano_de_obra_detalle,
-          mano_de_obra_monto: row.mano_de_obra_monto,
-          repuestos,
-          recomendaciones,
-          retiro_entrega_monto: row.retiro_entrega_monto,
-          total: row.total,
-          estado: row.estado,
-          vehiculo: row.vehiculo,
-          cliente: row.cliente ? { ...row.cliente, rut: row.cliente.rut ?? "" } : null,
-        },
-      })
-    ) as Buffer;
-
-    // Upload to Vercel Blob (overwrite same file each time)
-    const blob = await put(
-      `cotizaciones/${row.numero}.pdf`,
-      pdfBuffer,
-      { access: 'public', contentType: 'application/pdf', addRandomSuffix: false }
-    );
-
-    return NextResponse.json({ url: blob.url });
+    return NextResponse.json({ url });
   } catch (error) {
     console.error('POST /api/cotizaciones/[id]/pdf-share error:', error);
-    return NextResponse.json({ error: 'Error al generar PDF' }, { status: 500 });
+    return NextResponse.json({ error: 'Error al generar enlace del PDF' }, { status: 500 });
   }
 }

@@ -71,7 +71,7 @@ export async function POST(req: NextRequest) {
       total_neto: total_neto ?? 0,
       total_iva: total_iva ?? 0,
       total: total ?? 0,
-      pdf_url: pdf_url ?? null,
+      pdf_url: pdf_url && !pdf_url.startsWith('data:') ? pdf_url : null,
       items: JSON.stringify(items ?? []),
     }).returning();
 

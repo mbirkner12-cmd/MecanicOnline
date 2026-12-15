@@ -2,8 +2,9 @@
 
 import { useEffect, useState, useMemo } from 'react';
 import Link from 'next/link';
-import { DollarSign, Wrench, Package, BarChart3, Users, Download, TrendingUp, TrendingDown, Minus, ChevronRight, ChevronDown, FileText, ShoppingCart, AlertTriangle } from 'lucide-react';
+import { DollarSign, Wrench, Package, BarChart3, Users, Download, TrendingUp, TrendingDown, Minus, ChevronRight, ChevronDown, FileText, ShoppingCart, AlertTriangle, Tag } from 'lucide-react';
 import type { InsumoStats } from '@/app/api/insumos/route';
+import { CATEGORIAS_OT, type CategoriaKey, matchItemToCategoria } from '@/lib/categorias-ot';
 
 // ── Types ──────────────────────────────────────────────────────────────────────
 interface OTRow {
@@ -18,6 +19,7 @@ interface OTRow {
   costo_repuestos_override: number | null;
   costo_total_override: number | null;
   updated_at: string;
+  categorias: string | null;
   mecanico_id: number | null;
   mecanico_nombre: string | null;
   vehiculo_patente: string | null;
@@ -378,6 +380,54 @@ export default function RentabilidadPage() {
     return Math.max(1, Math.round(diffMs / (30 * 24 * 3600 * 1000)));
   }, [mesFiltro, periodo, otsFiltradas]);
 
+  // ── Stats por categoría ───────────────────────────────────────────────────
+  const statsPorCategoria = useMemo(() => {
+    if (!data) return [];
+    type CatStat = { label: string; key: CategoriaKey; bg: string; text: string; dot: string; otsIds: Set<number>; ingresoMO: number; ingresoCot: number; costoMO: number };
+    const map: Partial<Record<CategoriaKey, CatStat>> = {};
+
+    for (const ot of otsFiltradas) {
+      let cats: CategoriaKey[] = [];
+      try { cats = JSON.parse(ot.categorias ?? '[]') as CategoriaKey[]; } catch { /* */ }
+      if (cats.length === 0) continue;
+
+      const moItems = (() => { try { return JSON.parse(ot.cot_mo_detalle ?? '[]') as { detalle: string; monto: number }[]; } catch { return []; } })();
+      const factor = ot.mecanico_id != null ? (data.mecanicoFactores[ot.mecanico_id]?.factor_boleta ?? 0) : 0;
+      const c = calcOT(ot, data.valorHora, data.costoRepuestosPorOT[ot.id], data.facturas.filter(f => f.ot_id === ot.id), factor);
+      const totalMoIngreso = ot.cot_mo ?? 0;
+
+      // Distribuir ítems de MO a categorías por keyword matching
+      const matched: Record<string, number> = {};
+      let matchedTotal = 0;
+      for (const item of moItems) {
+        const cat = matchItemToCategoria(item.detalle, cats);
+        const target = cat ?? cats[0];
+        matched[target] = (matched[target] ?? 0) + item.monto;
+        matchedTotal += item.monto;
+      }
+      // Si no hay ítems o no hubo match, asignar al primer cat
+      if (Object.keys(matched).length === 0 && cats.length > 0) {
+        matched[cats[0]] = totalMoIngreso;
+        matchedTotal = totalMoIngreso;
+      }
+
+      // Proporcionar costoMO según distribución de ingreso
+      for (const [catKey, ing] of Object.entries(matched)) {
+        const key = catKey as CategoriaKey;
+        const catCfg = CATEGORIAS_OT.find(c => c.key === key);
+        if (!catCfg) continue;
+        if (!map[key]) map[key] = { label: catCfg.label, key, bg: catCfg.bg, text: catCfg.text, dot: catCfg.dot, otsIds: new Set(), ingresoMO: 0, ingresoCot: 0, costoMO: 0 };
+        const pct = matchedTotal > 0 ? ing / matchedTotal : 1 / cats.length;
+        map[key]!.otsIds.add(ot.id);
+        map[key]!.ingresoMO += ing;
+        map[key]!.ingresoCot += (ot.cot_total ?? 0) * pct;
+        map[key]!.costoMO += c.costoMO * pct;
+      }
+    }
+
+    return Object.values(map).filter(Boolean).sort((a, b) => b!.ingresoMO - a!.ingresoMO) as CatStat[];
+  }, [otsFiltradas, data]);
+
   if (loading) {
     return (
       <div className="flex flex-col gap-6 animate-pulse">
@@ -681,6 +731,66 @@ export default function RentabilidadPage() {
         );
       })()}
 
+      {/* ── Por tipo de trabajo ─────────────────────────────────────────── */}
+      {statsPorCategoria.length > 0 && (
+        <div className="bg-white rounded-xl border border-zinc-200 p-5 space-y-4">
+          <div className="flex items-center gap-2">
+            <h2 className="text-sm font-semibold text-zinc-700 flex items-center gap-2">
+              <Tag className="h-4 w-4 text-zinc-400" />
+              Por tipo de trabajo
+            </h2>
+            <BtnExcel onClick={() => exportSheet('por_tipo', 'Por tipo', statsPorCategoria.map(s => ({
+              'Categoría': s.label,
+              'N° OTs': s.otsIds.size,
+              'Ingreso MO ($)': Math.round(s.ingresoMO),
+              'Ingreso total ($)': Math.round(s.ingresoCot),
+              'Costo MO ($)': Math.round(s.costoMO),
+              'Margen MO (%)': s.ingresoMO > 0 ? parseFloat(((1 - s.costoMO / s.ingresoMO) * 100).toFixed(1)) : 0,
+            })), [22, 10, 18, 18, 14, 14])} />
+          </div>
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm">
+              <thead>
+                <tr className="border-b border-zinc-100 bg-zinc-50">
+                  <th className="text-left px-4 py-2.5 text-xs font-semibold text-zinc-500">Categoría</th>
+                  <th className="text-right px-4 py-2.5 text-xs font-semibold text-zinc-500">OTs</th>
+                  <th className="text-right px-4 py-2.5 text-xs font-semibold text-zinc-500">Ingreso MO</th>
+                  <th className="text-right px-4 py-2.5 text-xs font-semibold text-zinc-500 hidden md:table-cell">Ingreso total</th>
+                  <th className="text-right px-4 py-2.5 text-xs font-semibold text-zinc-500 hidden md:table-cell">Costo MO</th>
+                  <th className="text-right px-4 py-2.5 text-xs font-semibold text-zinc-500">Margen MO</th>
+                </tr>
+              </thead>
+              <tbody>
+                {statsPorCategoria.map(s => {
+                  const margenMO = s.ingresoMO > 0 ? (1 - s.costoMO / s.ingresoMO) * 100 : 0;
+                  const margenColor = margenMO > 40 ? 'text-green-600 bg-green-50' : margenMO > 20 ? 'text-amber-600 bg-amber-50' : 'text-red-600 bg-red-50';
+                  return (
+                    <tr key={s.key} className="border-b border-zinc-50 last:border-0 hover:bg-zinc-50/50">
+                      <td className="px-4 py-2.5">
+                        <span className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-xs font-medium ${s.bg} ${s.text}`}>
+                          <span className={`w-1.5 h-1.5 rounded-full ${s.dot}`} />
+                          {s.label}
+                        </span>
+                      </td>
+                      <td className="px-4 py-2.5 text-right tabular-nums text-zinc-500 text-xs">{s.otsIds.size}</td>
+                      <td className="px-4 py-2.5 text-right tabular-nums font-medium text-zinc-800">{formatCLP(s.ingresoMO)}</td>
+                      <td className="px-4 py-2.5 text-right tabular-nums text-zinc-500 hidden md:table-cell">{formatCLP(s.ingresoCot)}</td>
+                      <td className="px-4 py-2.5 text-right tabular-nums text-zinc-500 hidden md:table-cell">{formatCLP(s.costoMO)}</td>
+                      <td className="px-4 py-2.5 text-right">
+                        <span className={`inline-block px-2 py-0.5 rounded-full text-xs font-semibold ${margenColor}`}>
+                          {margenMO.toFixed(1)}%
+                        </span>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+          <p className="text-xs text-zinc-400">Solo OTs con categorías asignadas · El margen MO es ingreso menos costo de mano de obra</p>
+        </div>
+      )}
+
       {/* ── Consumo vs Compras ───────────────────────────────────────────── */}
       {(() => {
         const allCats = new Set([
@@ -822,8 +932,10 @@ export default function RentabilidadPage() {
               <BtnExcel onClick={() => {
                 const rows: Record<string, unknown>[] = [];
                 for (const ot of otsFiltradas) {
+                  const fechaOT = ot.fecha_hora_fin ?? ot.fecha_hora_inicio ?? ot.updated_at;
                   const base = {
                     'N° OT': ot.numero,
+                    'Fecha': fechaOT ? new Date(fechaOT).toLocaleDateString('es-CL') : '',
                     'Cliente': ot.cliente_nombre ?? '',
                     'Patente': ot.vehiculo_patente ?? '',
                     'Mecánico': ot.mecanico_nombre ?? '',
@@ -859,7 +971,7 @@ export default function RentabilidadPage() {
                     }
                   } catch { /* skip */ }
                 }
-                exportSheet('detalle_ot', 'Detalle OTs', rows, [12, 24, 12, 20, 20, 8, 16, 36, 10, 14]);
+                exportSheet('detalle_ot', 'Detalle OTs', rows, [12, 14, 24, 12, 20, 20, 8, 16, 36, 10, 14]);
               }} />
             );
           })()}

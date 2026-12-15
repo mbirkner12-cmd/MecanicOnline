@@ -2,7 +2,8 @@
 
 import { useEffect, useState, useCallback } from "react";
 import { Button } from "@/components/ui/button";
-import { Trash2, Plus } from "lucide-react";
+import { Trash2, Plus, Tag, ChevronDown } from "lucide-react";
+import { CATEGORIAS_OT, type CategoriaKey } from "@/lib/categorias-ot";
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 export interface InsumoItem {
@@ -25,6 +26,7 @@ export interface FormOTValues {
   fecha_estimada_fin?: string | null;
   fecha_hora_inicio?: string | null;
   fecha_hora_fin?: string | null;
+  categorias?: CategoriaKey[];
 }
 
 interface CotizacionOption {
@@ -154,6 +156,8 @@ export function FormOT({
   const [fechaEstimadaFin, setFechaEstimadaFin] = useState(initialValues?.fecha_estimada_fin ?? "");
   const [fechaInicio, setFechaInicio] = useState(initialValues?.fecha_hora_inicio ?? "");
   const [fechaFin, setFechaFin] = useState(initialValues?.fecha_hora_fin ?? "");
+  const [categorias, setCategorias] = useState<CategoriaKey[]>(initialValues?.categorias ?? []);
+  const [categoriasOpen, setCategoriasOpen] = useState(false);
 
   // ── "¿Mantener?" states (solo en modo create) ─────────────────────────────
   const [mantenerMecanico, setMantenerMecanico] = useState<boolean | null>(null);
@@ -305,6 +309,7 @@ export function FormOT({
         diagnostico: diagnostico || null,
         fecha_estimada_inicio: fechaEstimadaInicio || null,
         fecha_estimada_fin: fechaEstimadaFin || null,
+        categorias,
       };
 
       if (mode === "edit") {
@@ -423,7 +428,55 @@ export function FormOT({
         />
       </div>
 
-      {/* ── Sección 3: Mecánico ── */}
+      {/* ── Sección 3: Tipo de trabajo ── */}
+      <div className="flex flex-col gap-3">
+        <h3 className="font-semibold text-zinc-900 text-sm border-b border-zinc-100 pb-2">
+          Tipo de trabajo
+        </h3>
+        <div className="relative">
+          <button
+            type="button"
+            onClick={() => setCategoriasOpen(o => !o)}
+            className={`${SELECT_CLS} flex items-center justify-between text-left`}
+          >
+            <span className={categorias.length === 0 ? 'text-zinc-400' : 'text-zinc-800'}>
+              {categorias.length === 0
+                ? 'Seleccionar tipos...'
+                : categorias.map(k => CATEGORIAS_OT.find(c => c.key === k)?.label).filter(Boolean).join(', ')}
+            </span>
+            <ChevronDown className={`size-4 text-zinc-400 shrink-0 transition-transform ${categoriasOpen ? 'rotate-180' : ''}`} />
+          </button>
+          {categoriasOpen && (
+            <div className="absolute z-20 mt-1 w-full rounded-lg border border-zinc-200 bg-white shadow-lg overflow-hidden">
+              {CATEGORIAS_OT.map(cat => {
+                const active = categorias.includes(cat.key);
+                return (
+                  <button
+                    key={cat.key}
+                    type="button"
+                    onClick={() => setCategorias(prev =>
+                      prev.includes(cat.key) ? prev.filter(k => k !== cat.key) : [...prev, cat.key]
+                    )}
+                    className="flex items-center gap-3 w-full px-3 py-2.5 text-sm hover:bg-zinc-50 transition-colors border-b border-zinc-100 last:border-0"
+                  >
+                    <span className={`w-4 h-4 rounded border flex items-center justify-center shrink-0 ${active ? 'bg-zinc-900 border-zinc-900' : 'border-zinc-300'}`}>
+                      {active && (
+                        <svg className="w-2.5 h-2.5 text-white" fill="none" viewBox="0 0 10 8">
+                          <path d="M1 4l3 3 5-6" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+                        </svg>
+                      )}
+                    </span>
+                    <span className={`w-2 h-2 rounded-full shrink-0 ${cat.dot}`} />
+                    <span className={active ? 'font-medium text-zinc-900' : 'text-zinc-600'}>{cat.label}</span>
+                  </button>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      </div>
+
+      {/* ── Sección 4: Mecánico ── */}
       <div className="flex flex-col gap-3">
         <h3 className="font-semibold text-zinc-900 text-sm border-b border-zinc-100 pb-2">
           Mecánico asignado

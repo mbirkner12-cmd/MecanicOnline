@@ -24,7 +24,7 @@ export async function POST(req: NextRequest) {
       monto_mensual: body.monto_mensual,
       tipo: body.tipo ?? 'fijo',
       mes: body.tipo === 'puntual' ? (body.mes ?? null) : null,
-      factura_url: body.factura_url ?? null,
+      factura_url: body.factura_url && !body.factura_url.startsWith('data:') ? body.factura_url : null,
     }).returning();
     return NextResponse.json(row, { status: 201 });
   } catch (error) {

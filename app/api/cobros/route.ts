@@ -14,6 +14,8 @@ export async function GET() {
         pagado: ordenes_trabajo.pagado,
         boleta_creada: ordenes_trabajo.boleta_creada,
         tipo_documento: ordenes_trabajo.tipo_documento,
+        boleta_url: ordenes_trabajo.boleta_url,
+        plazo_pago: ordenes_trabajo.plazo_pago,
         fecha_hora_fin: ordenes_trabajo.fecha_hora_fin,
         updated_at: ordenes_trabajo.updated_at,
         vehiculo: {

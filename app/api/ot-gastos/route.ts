@@ -33,7 +33,7 @@ export async function POST(req: NextRequest) {
       ot_id,
       descripcion: descripcion.trim(),
       monto: monto ?? 0,
-      foto_boleta_url: foto_boleta_url ?? null,
+      foto_boleta_url: foto_boleta_url && !foto_boleta_url.startsWith('data:') ? foto_boleta_url : null,
       cobrar_cliente: false,
     }).returning();
 

@@ -36,6 +36,8 @@ export async function GET(request: Request) {
       mecanico_nombre: mecanicos.nombre,
       recepcion_fecha: recepciones.fecha_hora_ingreso,
       recepcion_motivo: recepciones.motivo_ingreso,
+      km_proxima_mantencion: recepciones.km_proxima_mantencion,
+      proxima_mantencion_nota: recepciones.proxima_mantencion_nota,
       cot_total: cotizaciones.total,
       cot_mo_detalle: cotizaciones.mano_de_obra_detalle,
     })
@@ -62,6 +64,8 @@ export async function GET(request: Request) {
         estado: ot.estado,
         diagnostico: ot.diagnostico,
         motivo_ingreso: ot.recepcion_motivo,
+        km_proxima_mantencion: ot.km_proxima_mantencion ?? null,
+        proxima_mantencion_nota: ot.proxima_mantencion_nota ?? null,
         fecha_ingreso: ot.recepcion_fecha ?? ot.fecha_hora_inicio,
         fecha_entrega: ot.fecha_hora_fin,
         tareas: tareas.map((t, i) => ({

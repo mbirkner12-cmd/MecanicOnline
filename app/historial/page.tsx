@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Search, Car, Wrench, Package, CheckCircle2, Clock, AlertCircle, Circle, DollarSign } from "lucide-react";
+import { Search, Car, Wrench, Package, CheckCircle2, Clock, AlertCircle, Circle, DollarSign, Gauge } from "lucide-react";
 
 interface TareaItem {
   detalle: string;
@@ -19,6 +19,8 @@ interface Trabajo {
   estado: string;
   diagnostico: string | null;
   motivo_ingreso: string | null;
+  km_proxima_mantencion: number | null;
+  proxima_mantencion_nota: string | null;
   fecha_ingreso: string | null;
   fecha_entrega: string | null;
   tareas: TareaItem[];
@@ -192,6 +194,26 @@ export default function HistorialPage() {
                       <div>
                         <p className="text-xs font-medium text-zinc-400 mb-1">Motivo de ingreso</p>
                         <p className="text-sm text-zinc-700">{t.motivo_ingreso}</p>
+                      </div>
+                    )}
+
+                    {/* Próxima mantención */}
+                    {(t.km_proxima_mantencion != null || t.proxima_mantencion_nota) && (
+                      <div className="flex items-start gap-2 rounded-lg bg-amber-50 border border-amber-200 px-3 py-2.5">
+                        <Gauge className="h-4 w-4 text-amber-600 flex-shrink-0 mt-0.5" />
+                        <div>
+                          {t.km_proxima_mantencion != null && (
+                            <p className="text-sm text-amber-800">
+                              Próxima mantención a los{" "}
+                              <span className="font-semibold">
+                                {t.km_proxima_mantencion.toLocaleString("es-CL")} km
+                              </span>
+                            </p>
+                          )}
+                          {t.proxima_mantencion_nota && (
+                            <p className="text-xs text-amber-700 mt-0.5">{t.proxima_mantencion_nota}</p>
+                          )}
+                        </div>
                       </div>
                     )}
 

@@ -18,7 +18,7 @@ import {
 } from "@/components/ui/dialog";
 import { EstadoBadge, type EstadoRecepcion } from "@/components/recepcion/EstadoBadge";
 import { FormRecepcion, type FormRecepcionValues } from "@/components/recepcion/FormRecepcion";
-import { ArrowLeft, Pencil, Car, User, Wrench, X, Stethoscope, FileText, Phone } from "lucide-react";
+import { ArrowLeft, Pencil, Car, User, Wrench, X, Stethoscope, FileText, Phone, Gauge } from "lucide-react";
 import { getEstadoDocumento, getAlertaDocumentos, formatFechaVencimiento, type EstadoDocumento } from "@/lib/utils/documentos";
 import { DiagnosticoDisplay } from "@/components/diagnostico/DiagnosticoDisplay";
 
@@ -34,6 +34,8 @@ interface RecepcionDetalle {
   fotos_urls: string;
   mecanico_id: number | null;
   puesto_id: number | null;
+  km_proxima_mantencion: number | null;
+  proxima_mantencion_nota: string | null;
   estado: EstadoRecepcion;
   motivo_ingreso: string | null;
   diagnostico_mecanico: string | null;
@@ -193,6 +195,8 @@ export default function RecepcionDetallePage() {
           fotos_urls: values.fotos_urls,
           mecanico_id: values.mecanico_id ? Number(values.mecanico_id) : null,
           puesto_id: values.puesto_id ? Number(values.puesto_id) : null,
+          km_proxima_mantencion: values.km_proxima_mantencion ? Number(values.km_proxima_mantencion) : null,
+          proxima_mantencion_nota: values.proxima_mantencion_nota || null,
         }),
       });
 
@@ -238,6 +242,8 @@ export default function RecepcionDetallePage() {
       direccion_cliente: recepcion.cliente?.direccion ?? "",
       mecanico_id: recepcion.mecanico_id ? String(recepcion.mecanico_id) : "",
       puesto_id: recepcion.puesto_id ? String(recepcion.puesto_id) : "",
+      km_proxima_mantencion: recepcion.km_proxima_mantencion != null ? String(recepcion.km_proxima_mantencion) : "",
+      proxima_mantencion_nota: recepcion.proxima_mantencion_nota ?? "",
     };
   };
 
@@ -545,6 +551,27 @@ export default function RecepcionDetallePage() {
               <p className="text-sm text-zinc-800 whitespace-pre-wrap leading-relaxed">
                 {recepcion.motivo_ingreso}
               </p>
+            </div>
+          </div>
+        )}
+
+        {/* Próxima mantención */}
+        {(recepcion.km_proxima_mantencion != null || recepcion.proxima_mantencion_nota) && (
+          <div className="flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3">
+            <Gauge className="size-4 text-amber-600 shrink-0 mt-0.5" />
+            <div>
+              <p className="text-sm font-semibold text-amber-800 mb-0.5">Próxima mantención</p>
+              {recepcion.km_proxima_mantencion != null && (
+                <p className="text-sm text-amber-700">
+                  A los{' '}
+                  <span className="font-semibold">
+                    {recepcion.km_proxima_mantencion.toLocaleString('es-CL')} km
+                  </span>
+                </p>
+              )}
+              {recepcion.proxima_mantencion_nota && (
+                <p className="text-sm text-amber-700 mt-0.5">{recepcion.proxima_mantencion_nota}</p>
+              )}
             </div>
           </div>
         )}

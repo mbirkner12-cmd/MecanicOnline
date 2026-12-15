@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { db } from '@/lib/db';
 import { recepciones, vehiculos, clientes, mecanicos, puestos, cotizaciones, ordenes_trabajo } from '@/lib/db/schema';
-import { eq, inArray, sql } from 'drizzle-orm';
+import { eq, inArray, sql, desc } from 'drizzle-orm';
 
 export async function GET() {
   try {
@@ -20,6 +20,8 @@ export async function GET() {
         estado: recepciones.estado,
         diagnostico_mecanico: recepciones.diagnostico_mecanico,
         motivo_ingreso: recepciones.motivo_ingreso,
+        km_proxima_mantencion: recepciones.km_proxima_mantencion,
+        proxima_mantencion_nota: recepciones.proxima_mantencion_nota,
         created_at: recepciones.created_at,
         updated_at: recepciones.updated_at,
         vehiculo: {
@@ -57,7 +59,7 @@ export async function GET() {
       .leftJoin(clientes, eq(recepciones.cliente_id, clientes.id))
       .leftJoin(mecanicos, eq(recepciones.mecanico_id, mecanicos.id))
       .leftJoin(puestos, eq(recepciones.puesto_id, puestos.id))
-      .orderBy(recepciones.created_at);
+      .orderBy(desc(recepciones.created_at));
 
     // Sincronizar recepciones cuya OT ya fue entregada pero el estado no refleja eso.
     // La OT puede vincularse a la recepción directamente (OT.recepcion_id) o
@@ -135,6 +137,8 @@ export async function POST(request: Request) {
       permiso_circulacion_url,
       permiso_circulacion_vencimiento,
       motivo_ingreso,
+      km_proxima_mantencion,
+      proxima_mantencion_nota,
       cotizacion_id,
       ot_id,
     } = body;
@@ -252,6 +256,21 @@ export async function POST(request: Request) {
           .returning();
         vehiculoId = newVehiculo.id;
       }
+    } else {
+      // vehiculoId vino pre-resuelto desde el form (vehículo existente seleccionado).
+      // Igual actualizamos cliente y datos del vehículo, que es el caso "cambiar cliente".
+      await db
+        .update(vehiculos)
+        .set({
+          cliente_id: clienteId,
+          kilometraje_actual: Number(kilometraje),
+          vin: vin || null,
+          revision_tecnica_url: revision_tecnica_url || null,
+          revision_tecnica_vencimiento: revision_tecnica_vencimiento || null,
+          permiso_circulacion_url: permiso_circulacion_url || null,
+          permiso_circulacion_vencimiento: permiso_circulacion_vencimiento || null,
+        })
+        .where(eq(vehiculos.id, vehiculoId));
     }
 
     // 4. Crear recepción
@@ -270,6 +289,8 @@ export async function POST(request: Request) {
         mecanico_id: mecanico_id ? Number(mecanico_id) : null,
         puesto_id: puesto_id ? Number(puesto_id) : null,
         motivo_ingreso: motivo_ingreso || null,
+        km_proxima_mantencion: km_proxima_mantencion ? Number(km_proxima_mantencion) : null,
+        proxima_mantencion_nota: proxima_mantencion_nota || null,
         estado: estadoInicial,
       })
       .returning();

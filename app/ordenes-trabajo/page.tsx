@@ -36,6 +36,7 @@ interface OTRow {
   diagnostico: string | null;
   fecha_hora_inicio: string | null;
   fecha_hora_fin: string | null;
+  categorias: string | null;
   estado: EstadoOT;
   created_at: string;
   updated_at: string;
@@ -265,6 +266,7 @@ export default function OrdenesTrabajoPAge() {
           insumos: values.insumos,
           fecha_hora_inicio: values.fecha_hora_inicio,
           fecha_hora_fin: values.fecha_hora_fin,
+          categorias: values.categorias ?? null,
         }),
       });
       if (!res.ok) {
@@ -315,6 +317,7 @@ export default function OrdenesTrabajoPAge() {
       diagnostico: ot.diagnostico,
       fecha_hora_inicio: ot.fecha_hora_inicio,
       fecha_hora_fin: ot.fecha_hora_fin,
+      categorias: (() => { try { return JSON.parse(ot.categorias ?? '[]'); } catch { return []; } })(),
     };
   };
 

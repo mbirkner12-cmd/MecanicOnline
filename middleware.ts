@@ -13,6 +13,11 @@ export async function middleware(req: NextRequest) {
     return NextResponse.next();
   }
 
+  // Endpoints de PDF compartido (token en query string, sin sesión)
+  if (pathname.endsWith('/pdf-public')) {
+    return NextResponse.next();
+  }
+
   // Rutas de API: solo verificar token, no redirigir
   if (pathname.startsWith('/api/')) {
     const token = req.cookies.get('mc_session')?.value;
@@ -34,9 +39,20 @@ export async function middleware(req: NextRequest) {
     const { payload } = await jwtVerify(token, SECRET);
     const rol = payload.rol as string;
 
-    // Jefe intentando acceder a rutas del mecánico
-    if (rol === 'jefe' && pathname.startsWith('/mecanico')) {
+    // Jefe intentando acceder a rutas del mecánico o cliente
+    if (rol === 'jefe' && (pathname.startsWith('/mecanico') || pathname === '/cliente' || pathname.startsWith('/cliente/'))) {
       return NextResponse.redirect(new URL('/recepcion', req.url));
+    }
+
+    // Cliente: solo puede acceder a /cliente y /api/cliente/
+    if (rol === 'cliente') {
+      if (pathname.startsWith('/cliente') || pathname.startsWith('/api/cliente/')) {
+        return NextResponse.next();
+      }
+      if (pathname === '/') {
+        return NextResponse.redirect(new URL('/cliente', req.url));
+      }
+      return NextResponse.redirect(new URL('/cliente', req.url));
     }
 
     if (rol === 'mecanico') {

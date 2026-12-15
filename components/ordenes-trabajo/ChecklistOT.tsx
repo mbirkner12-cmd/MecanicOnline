@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState, useRef } from 'react';
-import { CheckCircle2, Circle, Camera, Loader2, X, Plus } from 'lucide-react';
+import { CheckCircle2, Circle, Camera, Loader2, X, Plus, ImageIcon } from 'lucide-react';
 
 export interface ChecklistItem {
   key: string;
@@ -27,7 +27,8 @@ export function ChecklistOT({ otId, editable, onProgressChange }: Props) {
   const [savingKey, setSavingKey] = useState<string | null>(null);
   const [uploadingKey, setUploadingKey] = useState<string | null>(null);
   const [lightbox, setLightbox] = useState<string | null>(null);
-  const fileInputRef = useRef<HTMLInputElement>(null);
+  const cameraInputRef = useRef<HTMLInputElement>(null);
+  const galleryInputRef = useRef<HTMLInputElement>(null);
   const pendingKey = useRef<string | null>(null);
   const onProgressChangeRef = useRef(onProgressChange);
   onProgressChangeRef.current = onProgressChange;
@@ -77,10 +78,16 @@ export function ChecklistOT({ otId, editable, onProgressChange }: Props) {
     }
   };
 
-  const handleAddFotoClick = (key: string) => {
+  const handleCameraClick = (key: string) => {
     if (!editable) return;
     pendingKey.current = key;
-    fileInputRef.current?.click();
+    cameraInputRef.current?.click();
+  };
+
+  const handleGalleryClick = (key: string) => {
+    if (!editable) return;
+    pendingKey.current = key;
+    galleryInputRef.current?.click();
   };
 
   const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -90,11 +97,12 @@ export function ChecklistOT({ otId, editable, onProgressChange }: Props) {
     e.target.value = '';
     setUploadingKey(key);
     try {
-      const form = new FormData();
-      form.append('file', file);
-      const uploadRes = await fetch('/api/upload', { method: 'POST', body: form });
-      if (!uploadRes.ok) throw new Error();
-      const { url } = await uploadRes.json() as { url: string };
+      const url = await new Promise<string>((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(reader.result as string);
+        reader.onerror = reject;
+        reader.readAsDataURL(file);
+      });
       const res = await fetch(`/api/ordenes-trabajo/${otId}/checklist`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
@@ -222,21 +230,30 @@ export function ChecklistOT({ otId, editable, onProgressChange }: Props) {
                     </div>
                   ))}
 
-                  {/* Add photo button */}
+                  {/* Add photo buttons */}
                   {editable && (
-                    <button
-                      onClick={() => handleAddFotoClick(item.key)}
-                      disabled={isUploading}
-                      className="size-12 rounded-md border border-dashed border-zinc-300 hover:border-zinc-400 flex flex-col items-center justify-center gap-0.5 text-zinc-400 hover:text-zinc-600 transition-colors disabled:opacity-50"
-                      title="Agregar foto"
-                    >
-                      {isUploading
-                        ? <Loader2 className="size-4 animate-spin" />
-                        : <>
+                    isUploading
+                      ? <div className="size-12 rounded-md border border-dashed border-zinc-200 flex items-center justify-center">
+                          <Loader2 className="size-4 text-zinc-400 animate-spin" />
+                        </div>
+                      : <>
+                          <button
+                            onClick={() => handleCameraClick(item.key)}
+                            className="size-12 rounded-md border border-dashed border-zinc-300 hover:border-zinc-400 flex flex-col items-center justify-center gap-0.5 text-zinc-400 hover:text-zinc-600 transition-colors"
+                            title="Sacar foto"
+                          >
                             <Camera className="size-3.5" />
                             <Plus className="size-2.5" />
-                          </>}
-                    </button>
+                          </button>
+                          <button
+                            onClick={() => handleGalleryClick(item.key)}
+                            className="size-12 rounded-md border border-dashed border-zinc-300 hover:border-zinc-400 flex flex-col items-center justify-center gap-0.5 text-zinc-400 hover:text-zinc-600 transition-colors"
+                            title="Elegir de galería"
+                          >
+                            <ImageIcon className="size-3.5" />
+                            <Plus className="size-2.5" />
+                          </button>
+                        </>
                   )}
                 </div>
               )}
@@ -246,10 +263,17 @@ export function ChecklistOT({ otId, editable, onProgressChange }: Props) {
       </div>
 
       <input
-        ref={fileInputRef}
+        ref={cameraInputRef}
         type="file"
         accept="image/jpeg,image/png,image/webp"
         capture="environment"
+        className="hidden"
+        onChange={handleFileChange}
+      />
+      <input
+        ref={galleryInputRef}
+        type="file"
+        accept="image/jpeg,image/png,image/webp"
         className="hidden"
         onChange={handleFileChange}
       />

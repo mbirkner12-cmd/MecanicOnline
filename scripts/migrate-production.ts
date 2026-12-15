@@ -206,6 +206,63 @@ async function main() {
     console.log('✓ 0014 ya aplicado (observaciones ya existe)');
   }
 
+  // --- Migration 0033: add boleta_url to ordenes_trabajo ---
+  const hasBoleta_url = otInfo.rows.some((r) => r[1] === 'boleta_url');
+  console.log('¿Tiene boleta_url en OT?', hasBoleta_url);
+  if (!hasBoleta_url) {
+    console.log('\nAplicando 0033: columna boleta_url en ordenes_trabajo...');
+    await client.execute(`ALTER TABLE ordenes_trabajo ADD COLUMN boleta_url text`);
+    console.log('✓ 0033 aplicado');
+  } else {
+    console.log('✓ 0033 ya aplicado (boleta_url ya existe)');
+  }
+
+  // --- Migration 0034: add categorias to ordenes_trabajo ---
+  const hasCategorias = otInfo.rows.some((r) => r[1] === 'categorias');
+  console.log('¿Tiene categorias en OT?', hasCategorias);
+  if (!hasCategorias) {
+    console.log('\nAplicando 0034: columna categorias en ordenes_trabajo...');
+    await client.execute(`ALTER TABLE ordenes_trabajo ADD COLUMN categorias text`);
+    console.log('✓ 0034 aplicado');
+  } else {
+    console.log('✓ 0034 ya aplicado (categorias ya existe)');
+  }
+
+  // --- Migration 0035: add cliente_id to usuarios ---
+  const usuariosInfo = await client.execute(`PRAGMA table_info(usuarios)`);
+  const hasClienteId = usuariosInfo.rows.some((r) => r[1] === 'cliente_id');
+  console.log('¿Tiene cliente_id en usuarios?', hasClienteId);
+  if (!hasClienteId) {
+    console.log('\nAplicando 0035: columna cliente_id en usuarios...');
+    await client.execute(`ALTER TABLE usuarios ADD COLUMN cliente_id integer REFERENCES clientes(id)`);
+    console.log('✓ 0035 aplicado');
+  } else {
+    console.log('✓ 0035 ya aplicado (cliente_id ya existe)');
+  }
+
+  // --- Migration 0036: add km_proxima_mantencion to recepciones ---
+  const recepcionesInfo = await client.execute(`PRAGMA table_info(recepciones)`);
+  const hasKmProximaMantencion = recepcionesInfo.rows.some((r) => r[1] === 'km_proxima_mantencion');
+  console.log('¿Tiene km_proxima_mantencion en recepciones?', hasKmProximaMantencion);
+  if (!hasKmProximaMantencion) {
+    console.log('\nAplicando 0036: columna km_proxima_mantencion en recepciones...');
+    await client.execute(`ALTER TABLE recepciones ADD COLUMN km_proxima_mantencion integer`);
+    console.log('✓ 0036 aplicado');
+  } else {
+    console.log('✓ 0036 ya aplicado (km_proxima_mantencion ya existe)');
+  }
+
+  // --- Migration 0037: add proxima_mantencion_nota to recepciones ---
+  const hasProximaMantencionNota = recepcionesInfo.rows.some((r) => r[1] === 'proxima_mantencion_nota');
+  console.log('¿Tiene proxima_mantencion_nota en recepciones?', hasProximaMantencionNota);
+  if (!hasProximaMantencionNota) {
+    console.log('\nAplicando 0037: columna proxima_mantencion_nota en recepciones...');
+    await client.execute(`ALTER TABLE recepciones ADD COLUMN proxima_mantencion_nota text`);
+    console.log('✓ 0037 aplicado');
+  } else {
+    console.log('✓ 0037 ya aplicado (proxima_mantencion_nota ya existe)');
+  }
+
   console.log('\n¡Migraciones completadas!');
   await client.close();
 }

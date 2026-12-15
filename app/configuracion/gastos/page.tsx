@@ -127,7 +127,7 @@ export default function GastosEstructuraPage() {
           ...form,
           monto_mensual: parseFloat(form.monto_mensual),
           mes: form.tipo === 'puntual' ? form.mes : null,
-          factura_url: facturaUrl ?? null,
+          factura_url: facturaUrl && !facturaUrl.startsWith('data:') ? facturaUrl : null,
         }),
       });
       const data = await res.json();

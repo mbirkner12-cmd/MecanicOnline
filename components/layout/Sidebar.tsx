@@ -117,7 +117,7 @@ export function Sidebar({ open, onClose }: SidebarProps) {
   return (
     <aside
       className={cn(
-        'w-64 min-h-screen bg-white border-r border-zinc-200 flex flex-col fixed left-0 top-0 z-30 transition-transform duration-200 ease-in-out',
+        'w-64 h-screen bg-white border-r border-zinc-200 flex flex-col fixed left-0 top-0 z-30 transition-transform duration-200 ease-in-out',
         // Mobile: hidden by default, shown when open
         // Desktop: always visible
         open ? 'translate-x-0' : '-translate-x-full md:translate-x-0'

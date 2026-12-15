@@ -196,7 +196,7 @@ export function SubirFacturaOT({ otId, repuestosInventario, repuestesCot, onGuar
           total_neto: parseFloat(totalNeto) || 0,
           total_iva: parseFloat(totalIva) || 0,
           total: parseFloat(totalTotal) || 0,
-          pdf_url: pdfUrl,
+          pdf_url: pdfUrl && !pdfUrl.startsWith('data:') ? pdfUrl : null,
           items: items.map(i => ({
             nombre: i.nombre,
             cantidad: i.cantidad,

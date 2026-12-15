@@ -21,7 +21,8 @@ import { CambiarEstadoDialog } from "@/components/ordenes-trabajo/CambiarEstadoD
 import { FormOT, type FormOTValues, type InsumoItem } from "@/components/ordenes-trabajo/FormOT";
 import { FormRecepcion, type FormRecepcionValues } from "@/components/recepcion/FormRecepcion";
 import { ObservacionesOT, type ObservacionItem } from "@/components/ordenes-trabajo/ObservacionesOT";
-import { ArrowLeft, Pencil, Car, User, Wrench, Calendar, FileText, Package, ClipboardCheck, FileDown, TrendingUp, DollarSign, CheckCircle2, Receipt } from "lucide-react";
+import { ArrowLeft, Pencil, Car, User, Wrench, Calendar, FileText, Package, ClipboardCheck, FileDown, TrendingUp, DollarSign, CheckCircle2, Receipt, Tag } from "lucide-react";
+import { CATEGORIAS_OT, type CategoriaKey } from "@/lib/categorias-ot";
 import { RepuestosInventarioOT } from "@/components/ordenes-trabajo/RepuestosInventarioOT";
 import { ResumenCostosOT } from "@/components/ordenes-trabajo/ResumenCostosOT";
 import { GastosOT } from "@/components/ordenes-trabajo/GastosOT";
@@ -49,6 +50,7 @@ interface OTDetalle {
   costo_repuestos_override: number | null;
   metodo_pago: string | null;
   pagado: boolean;
+  categorias: string | null;
   estado: EstadoOT;
   created_at: string;
   updated_at: string;
@@ -174,6 +176,9 @@ export default function OTDetallePage() {
   // Pago
   const [savingPago, setSavingPago] = useState(false);
 
+  // Categorías (solo lectura)
+  const [categoriasTemp, setCategoriasTemp] = useState<CategoriaKey[]>([]);
+
   const fetchOT = async () => {
     setLoading(true);
     setError("");
@@ -189,6 +194,7 @@ export default function OTDetallePage() {
       const data = (await res.json()) as OTDetalle;
       setOT(data);
       setDiagnosticoTemp(data.diagnostico ?? "");
+      try { setCategoriasTemp(JSON.parse(data.categorias ?? '[]') as CategoriaKey[]); } catch { setCategoriasTemp([]); }
     } catch {
       setError("No se pudo cargar la orden de trabajo.");
     } finally {
@@ -252,6 +258,7 @@ export default function OTDetallePage() {
           insumos: values.insumos,
           fecha_hora_inicio: values.fecha_hora_inicio,
           fecha_hora_fin: values.fecha_hora_fin,
+          categorias: values.categorias ?? null,
         }),
       });
       if (!res.ok) {
@@ -411,6 +418,26 @@ export default function OTDetallePage() {
             </Button>
           </div>
         </div>
+
+        {/* ── Categorías (solo lectura) ── */}
+        {categoriasTemp.length > 0 && (
+          <div className="flex flex-wrap items-center gap-2 px-3 py-2 rounded-xl border border-zinc-200 bg-white">
+            <div className="flex items-center gap-1.5 mr-1 text-xs font-medium text-zinc-500">
+              <Tag className="size-3.5" />
+              Tipo de trabajo
+            </div>
+            {categoriasTemp.map(key => {
+              const cat = CATEGORIAS_OT.find(c => c.key === key);
+              if (!cat) return null;
+              return (
+                <span key={key} className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-medium ${cat.bg} ${cat.text}`}>
+                  <span className={`w-1.5 h-1.5 rounded-full ${cat.dot}`} />
+                  {cat.label}
+                </span>
+              );
+            })}
+          </div>
+        )}
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           {/* Card Vehículo */}
@@ -999,6 +1026,7 @@ export default function OTDetallePage() {
               diagnostico: ot.diagnostico,
               fecha_hora_inicio: ot.fecha_hora_inicio,
               fecha_hora_fin: ot.fecha_hora_fin,
+              categorias: (() => { try { return JSON.parse(ot.categorias ?? '[]'); } catch { return []; } })(),
             }}
             loading={editLoading}
             onCancel={() => setEditOpen(false)}

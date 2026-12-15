@@ -33,8 +33,9 @@ export async function POST(request: Request) {
       userId: usuario.id,
       username: usuario.username,
       nombre: usuario.nombre,
-      rol: usuario.rol as 'jefe' | 'mecanico',
+      rol: usuario.rol as 'jefe' | 'mecanico' | 'cliente',
       mecanicoId: usuario.mecanico_id,
+      clienteId: usuario.cliente_id,
       permisos: JSON.parse(usuario.permisos ?? '[]') as string[],
     });
 

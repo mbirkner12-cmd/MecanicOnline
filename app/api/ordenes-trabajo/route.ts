@@ -38,6 +38,7 @@ async function getOrdenesConJoins() {
       fecha_estimada_fin: ordenes_trabajo.fecha_estimada_fin,
       fecha_hora_inicio: ordenes_trabajo.fecha_hora_inicio,
       fecha_hora_fin: ordenes_trabajo.fecha_hora_fin,
+      categorias: ordenes_trabajo.categorias,
       estado: ordenes_trabajo.estado,
       created_at: ordenes_trabajo.created_at,
       updated_at: ordenes_trabajo.updated_at,
@@ -117,9 +118,10 @@ export async function POST(request: Request) {
       diagnostico?: string | null;
       fecha_estimada_inicio?: string | null;
       fecha_estimada_fin?: string | null;
+      categorias?: string[];
     };
 
-    const { cotizacion_id, recepcion_id, vehiculo_id, cliente_id, mecanico_id, puesto_id, insumos, diagnostico, fecha_estimada_inicio, fecha_estimada_fin } = body;
+    const { cotizacion_id, recepcion_id, vehiculo_id, cliente_id, mecanico_id, puesto_id, insumos, diagnostico, fecha_estimada_inicio, fecha_estimada_fin, categorias } = body;
 
     if (!cotizacion_id || !vehiculo_id || !cliente_id) {
       return NextResponse.json(
@@ -162,6 +164,7 @@ export async function POST(request: Request) {
         fecha_hora_inicio: null,
         fecha_hora_fin: null,
         estado: 'creada',
+        categorias: categorias && categorias.length > 0 ? JSON.stringify(categorias) : null,
       })
       .returning();
 

@@ -88,7 +88,7 @@ export function GastosOT({
           ot_id: otId,
           descripcion: desc.trim(),
           monto: parseFloat(monto.replace(/\./g, '').replace(',', '.')) || 0,
-          foto_boleta_url: fotoUrl,
+          foto_boleta_url: fotoUrl && !fotoUrl.startsWith('data:') ? fotoUrl : null,
         }),
       });
       if (!res.ok) throw new Error();

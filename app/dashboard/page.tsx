@@ -16,6 +16,10 @@ import {
   Car,
   ClipboardCheck,
   Timer,
+  CalendarClock,
+  CheckCircle2,
+  X,
+  ChevronDown,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
@@ -273,12 +277,45 @@ function PendientesCard({ icon, title, items }: PendientesCardProps) {
 
 // ── Page ──────────────────────────────────────────────────────────────────────
 
+interface SolicitudTurno {
+  id: number;
+  fecha_solicitada: string;
+  hora_preferida: string | null;
+  motivo: string;
+  estado: 'pendiente' | 'aceptada' | 'rechazada';
+  nota_taller: string | null;
+  created_at: string;
+  cliente: { id: number; nombre: string; telefono: string | null } | null;
+  vehiculo: { id: number; patente: string; marca: string; modelo: string; anio: number } | null;
+}
+
 export default function DashboardPage() {
   const [data, setData] = useState<DashboardData | null>(null);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [lastUpdated, setLastUpdated] = useState<Date | null>(null);
+  const [solicitudes, setSolicitudes] = useState<SolicitudTurno[]>([]);
+  const [respondiendo, setRespondiendo] = useState<number | null>(null);
+  const [notaTaller, setNotaTaller] = useState('');
+
+  const fetchSolicitudes = useCallback(async () => {
+    try {
+      const res = await fetch('/api/solicitudes-turno');
+      if (res.ok) setSolicitudes(await res.json());
+    } catch { /* silent */ }
+  }, []);
+
+  const responderSolicitud = async (id: number, estado: 'aceptada' | 'rechazada') => {
+    await fetch(`/api/solicitudes-turno/${id}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ estado, nota_taller: notaTaller || undefined }),
+    });
+    setSolicitudes(prev => prev.map(s => s.id === id ? { ...s, estado, nota_taller: notaTaller || null } : s));
+    setRespondiendo(null);
+    setNotaTaller('');
+  };
 
   const fetchData = useCallback(async (isManual = false) => {
     if (isManual) setRefreshing(true);
@@ -299,9 +336,10 @@ export default function DashboardPage() {
 
   useEffect(() => {
     fetchData();
+    fetchSolicitudes();
     const interval = setInterval(() => fetchData(), 60_000);
     return () => clearInterval(interval);
-  }, [fetchData]);
+  }, [fetchData, fetchSolicitudes]);
 
   // ── Loading skeleton ───────────────────────────────────────────────────────
   if (loading) {
@@ -414,6 +452,91 @@ export default function DashboardPage() {
           Actualizar
         </Button>
       </div>
+
+      {/* ── Solicitudes de turno pendientes ── */}
+      {solicitudes.filter(s => s.estado === 'pendiente').length > 0 && (
+        <div className="bg-blue-50 border-2 border-blue-300 rounded-xl overflow-hidden">
+          <div className="flex items-center gap-3 px-5 py-3 bg-blue-100 border-b border-blue-200">
+            <CalendarClock className="size-5 text-blue-700 shrink-0" />
+            <span className="font-bold text-blue-900">
+              {solicitudes.filter(s => s.estado === 'pendiente').length} solicitud{solicitudes.filter(s => s.estado === 'pendiente').length > 1 ? 'es' : ''} de turno pendiente{solicitudes.filter(s => s.estado === 'pendiente').length > 1 ? 's' : ''}
+            </span>
+            <span className="text-xs text-blue-600 ml-auto">Clientes esperando confirmación</span>
+          </div>
+          <div className="divide-y divide-blue-100">
+            {solicitudes.filter(s => s.estado === 'pendiente').map(s => (
+              <div key={s.id} className="px-5 py-4">
+                <div className="flex items-start justify-between gap-4">
+                  <div className="flex flex-col gap-1 min-w-0">
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <span className="font-semibold text-zinc-900">{s.cliente?.nombre ?? 'Cliente'}</span>
+                      {s.vehiculo && (
+                        <span className="font-mono text-xs bg-zinc-100 px-2 py-0.5 rounded text-zinc-600">
+                          {s.vehiculo.patente} · {s.vehiculo.marca} {s.vehiculo.modelo}
+                        </span>
+                      )}
+                    </div>
+                    <p className="text-sm text-zinc-700">{s.motivo}</p>
+                    <div className="flex items-center gap-3 text-xs text-zinc-500">
+                      <span className="flex items-center gap-1 font-medium text-blue-700">
+                        <CalendarClock className="size-3" />
+                        {new Date(s.fecha_solicitada + 'T00:00:00').toLocaleDateString('es-CL', { weekday: 'long', day: 'numeric', month: 'long' })}
+                        {s.hora_preferida && ` · ${s.hora_preferida}`}
+                      </span>
+                      {s.cliente?.telefono && (
+                        <span>{s.cliente.telefono}</span>
+                      )}
+                    </div>
+
+                    {/* Responder inline */}
+                    {respondiendo === s.id ? (
+                      <div className="mt-2 flex flex-col gap-2">
+                        <input
+                          type="text"
+                          placeholder="Nota opcional para el cliente..."
+                          value={notaTaller}
+                          onChange={e => setNotaTaller(e.target.value)}
+                          className="border border-zinc-200 rounded-lg px-3 py-1.5 text-sm outline-none focus:border-zinc-400 w-full max-w-sm"
+                        />
+                        <div className="flex gap-2">
+                          <button
+                            onClick={() => responderSolicitud(s.id, 'aceptada')}
+                            className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-green-600 text-white text-xs font-semibold hover:bg-green-700 transition-colors"
+                          >
+                            <CheckCircle2 className="size-3.5" /> Confirmar turno
+                          </button>
+                          <button
+                            onClick={() => responderSolicitud(s.id, 'rechazada')}
+                            className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-red-100 text-red-700 text-xs font-semibold hover:bg-red-200 transition-colors"
+                          >
+                            <X className="size-3.5" /> No disponible
+                          </button>
+                          <button
+                            onClick={() => { setRespondiendo(null); setNotaTaller(''); }}
+                            className="px-3 py-1.5 rounded-lg text-zinc-500 text-xs hover:bg-zinc-100 transition-colors"
+                          >
+                            Cancelar
+                          </button>
+                        </div>
+                      </div>
+                    ) : null}
+                  </div>
+                  <div className="shrink-0">
+                    {respondiendo !== s.id && (
+                      <button
+                        onClick={() => { setRespondiendo(s.id); setNotaTaller(''); }}
+                        className="flex items-center gap-1.5 px-3 py-2 rounded-lg bg-zinc-900 text-white text-xs font-semibold hover:bg-zinc-700 transition-colors"
+                      >
+                        Responder <ChevronDown className="size-3" />
+                      </button>
+                    )}
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
 
       {/* ── Stat cards ── */}
       <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-4">

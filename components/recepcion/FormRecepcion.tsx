@@ -1,6 +1,5 @@
 "use client";
 
-import { upload } from "@vercel/blob/client";
 import { useState, useEffect, useRef, useCallback, useDeferredValue } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -84,6 +83,9 @@ export interface FormRecepcionValues {
   direccion_cliente: string;
   // Motivo de ingreso
   motivo_ingreso?: string;
+  // Próxima mantención
+  km_proxima_mantencion?: string;
+  proxima_mantencion_nota?: string;
   // Asignación
   mecanico_id: string;
   puesto_id: string;
@@ -172,6 +174,10 @@ export function FormRecepcion({
 
   // Motivo de ingreso
   const [motivoIngreso, setMotivoIngreso] = useState(initialValues?.motivo_ingreso ?? "");
+
+  // Próxima mantención
+  const [kmProximaMantencion, setKmProximaMantencion] = useState(initialValues?.km_proxima_mantencion ?? "");
+  const [proximaMantencionNota, setProximaMantencionNota] = useState(initialValues?.proxima_mantencion_nota ?? "");
 
   // Asignación
   const [mecanicoId, setMecanicoId] = useState(initialValues?.mecanico_id ?? "");
@@ -385,7 +391,7 @@ export function FormRecepcion({
     });
   };
 
-  const compressImage = (file: File, maxPx = 1920, quality = 0.82): Promise<File> =>
+  const compressImage = (file: File, maxPx = 1024, quality = 0.72): Promise<File> =>
     new Promise((resolve) => {
       const img = new Image();
       const url = URL.createObjectURL(file);
@@ -413,13 +419,12 @@ export function FormRecepcion({
 
   const uploadFile = async (file: File): Promise<string> => {
     const compressed = await compressImage(file);
-    const ext = compressed.name.split(".").pop() ?? "jpg";
-    const uniqueName = `${Date.now()}-${Math.random().toString(36).slice(2)}.${ext}`;
-    const blob = await upload(uniqueName, compressed, {
-      access: "public",
-      handleUploadUrl: "/api/upload/client-token",
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(reader.result as string);
+      reader.onerror = reject;
+      reader.readAsDataURL(compressed);
     });
-    return blob.url;
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -489,6 +494,8 @@ export function FormRecepcion({
         telefono_cliente: telefonoCliente,
         direccion_cliente: direccionCliente,
         motivo_ingreso: motivoIngreso || undefined,
+        km_proxima_mantencion: kmProximaMantencion || undefined,
+        proxima_mantencion_nota: proximaMantencionNota || undefined,
         mecanico_id: mecanicoId,
         puesto_id: puestoId,
       });
@@ -634,6 +641,32 @@ export function FormRecepcion({
               onChange={(e) => setKilometraje(e.target.value)}
               placeholder="50000"
               min={0}
+            />
+          </div>
+          <div className="grid gap-1.5">
+            <Label htmlFor="km_proxima_mantencion">
+              Km próxima mantención <span className="text-zinc-400 text-xs font-normal">(opcional)</span>
+            </Label>
+            <Input
+              id="km_proxima_mantencion"
+              type="number"
+              value={kmProximaMantencion}
+              onChange={(e) => setKmProximaMantencion(e.target.value)}
+              placeholder="60000"
+              min={0}
+            />
+          </div>
+          <div className="grid gap-1.5 col-span-2">
+            <Label htmlFor="proxima_mantencion_nota">
+              Qué incluye la próxima mantención <span className="text-zinc-400 text-xs font-normal">(opcional)</span>
+            </Label>
+            <textarea
+              id="proxima_mantencion_nota"
+              value={proximaMantencionNota}
+              onChange={(e) => setProximaMantencionNota(e.target.value)}
+              placeholder="Ej: Cambio de aceite, filtro de aire y revisión de frenos"
+              rows={2}
+              className="flex w-full rounded-lg border border-input bg-transparent px-3 py-2 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 resize-none placeholder:text-muted-foreground"
             />
           </div>
           <div className="grid gap-1.5 col-span-2">

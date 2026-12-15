@@ -1,8 +1,5 @@
 import { NextResponse } from 'next/server';
-import { put } from '@vercel/blob';
 import Anthropic from '@anthropic-ai/sdk';
-import crypto from 'crypto';
-import path from 'path';
 
 const anthropic = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY });
 
@@ -24,15 +21,9 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: 'Solo se aceptan PDF, JPG, PNG o WEBP' }, { status: 400 });
     }
 
-    const ext = path.extname(file.name.toLowerCase()) || (file.type === 'application/pdf' ? '.pdf' : '.jpg');
-    const uniqueName = `gastos-estructura/${Date.now()}-${crypto.randomUUID()}${ext}`;
-
     const arrayBuffer = await file.arrayBuffer();
     const base64Data = Buffer.from(arrayBuffer).toString('base64');
-
-    const [blob] = await Promise.all([
-      put(uniqueName, file, { access: 'public' }),
-    ]);
+    const dataUrl = `data:${file.type};base64,${base64Data}`;
 
     type ImageMediaType = 'image/jpeg' | 'image/png' | 'image/webp';
 
@@ -62,7 +53,7 @@ export async function POST(request: Request) {
     const extracted = jsonMatch ? JSON.parse(jsonMatch[0]) : { nombre: null, monto: 0 };
 
     return NextResponse.json({
-      factura_url: blob.url,
+      factura_url: dataUrl,
       nombre: extracted.nombre ?? null,
       monto: Number(extracted.monto) || 0,
     });

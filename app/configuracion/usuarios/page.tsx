@@ -27,21 +27,29 @@ interface Mecanico {
   activo: boolean;
 }
 
+interface Cliente {
+  id: number;
+  nombre: string;
+}
+
 interface Usuario {
   id: number;
   nombre: string;
   username: string;
-  rol: 'jefe' | 'mecanico';
+  rol: 'jefe' | 'mecanico' | 'cliente';
   mecanico_id: number | null;
+  cliente_id: number | null;
   activo: boolean;
   permisos: string;
   created_at: string;
   mecanico: { id: number; nombre: string; rut: string } | null;
+  cliente: { id: number; nombre: string } | null;
 }
 
 const ROL_LABELS: Record<string, string> = {
   jefe: 'Jefe',
   mecanico: 'Mecánico',
+  cliente: 'Cliente',
 };
 
 const PERMISOS_LIST: { key: string; label: string }[] = [
@@ -63,6 +71,7 @@ const SELECT_CLS =
 export default function UsuariosPage() {
   const [usuarios, setUsuarios] = useState<Usuario[]>([]);
   const [mecanicos, setMecanicos] = useState<Mecanico[]>([]);
+  const [clientes, setClientes] = useState<Cliente[]>([]);
   const [loading, setLoading] = useState(true);
 
   // Create dialog
@@ -71,8 +80,9 @@ export default function UsuariosPage() {
     nombre: '',
     username: '',
     password: '',
-    rol: 'mecanico' as 'jefe' | 'mecanico',
+    rol: 'mecanico' as 'jefe' | 'mecanico' | 'cliente',
     mecanico_id: '',
+    cliente_id: '',
   });
   const [createLoading, setCreateLoading] = useState(false);
   const [createError, setCreateError] = useState('');
@@ -80,7 +90,7 @@ export default function UsuariosPage() {
   // Edit dialog
   const [editOpen, setEditOpen] = useState(false);
   const [editTarget, setEditTarget] = useState<Usuario | null>(null);
-  const [editForm, setEditForm] = useState({ nombre: '', username: '', rol: 'mecanico' as 'jefe' | 'mecanico', mecanico_id: '' });
+  const [editForm, setEditForm] = useState({ nombre: '', username: '', rol: 'mecanico' as 'jefe' | 'mecanico' | 'cliente', mecanico_id: '', cliente_id: '' });
   const [editPermisos, setEditPermisos] = useState<string[]>([]);
   const [editLoading, setEditLoading] = useState(false);
   const [editError, setEditError] = useState('');
@@ -95,13 +105,15 @@ export default function UsuariosPage() {
   const fetchData = async () => {
     setLoading(true);
     try {
-      const [usuRes, mecRes] = await Promise.all([
+      const [usuRes, mecRes, cliRes] = await Promise.all([
         fetch('/api/usuarios'),
         fetch('/api/mecanicos'),
+        fetch('/api/clientes'),
       ]);
-      const [usuData, mecData] = await Promise.all([usuRes.json(), mecRes.json()]);
+      const [usuData, mecData, cliData] = await Promise.all([usuRes.json(), mecRes.json(), cliRes.json()]);
       setUsuarios(usuData as Usuario[]);
       setMecanicos((mecData as Mecanico[]).filter((m) => m.activo));
+      setClientes((cliData as Cliente[]).sort((a, b) => a.nombre.localeCompare(b.nombre)));
     } finally {
       setLoading(false);
     }
@@ -122,15 +134,14 @@ export default function UsuariosPage() {
           username: createForm.username,
           password: createForm.password,
           rol: createForm.rol,
-          mecanico_id: createForm.rol === 'mecanico' && createForm.mecanico_id
-            ? Number(createForm.mecanico_id)
-            : null,
+          mecanico_id: createForm.rol === 'mecanico' && createForm.mecanico_id ? Number(createForm.mecanico_id) : null,
+          cliente_id: createForm.rol === 'cliente' && createForm.cliente_id ? Number(createForm.cliente_id) : null,
         }),
       });
       const data = await res.json() as { error?: string };
       if (!res.ok) { setCreateError(data.error ?? 'Error al crear usuario'); return; }
       setCreateOpen(false);
-      setCreateForm({ nombre: '', username: '', password: '', rol: 'mecanico', mecanico_id: '' });
+      setCreateForm({ nombre: '', username: '', password: '', rol: 'mecanico', mecanico_id: '', cliente_id: '' });
       await fetchData();
     } finally {
       setCreateLoading(false);
@@ -140,7 +151,7 @@ export default function UsuariosPage() {
   // ── Edit ───────────────────────────────────────────────────────────────────
   const openEdit = (u: Usuario) => {
     setEditTarget(u);
-    setEditForm({ nombre: u.nombre, username: u.username, rol: u.rol, mecanico_id: u.mecanico_id ? String(u.mecanico_id) : '' });
+    setEditForm({ nombre: u.nombre, username: u.username, rol: u.rol, mecanico_id: u.mecanico_id ? String(u.mecanico_id) : '', cliente_id: u.cliente_id ? String(u.cliente_id) : '' });
     setEditPermisos(u.permisos ? JSON.parse(u.permisos) as string[] : []);
     setEditError('');
     setEditOpen(true);
@@ -158,9 +169,8 @@ export default function UsuariosPage() {
           nombre: editForm.nombre,
           username: editForm.username,
           rol: editForm.rol,
-          mecanico_id: editForm.rol === 'mecanico' && editForm.mecanico_id
-            ? Number(editForm.mecanico_id)
-            : null,
+          mecanico_id: editForm.rol === 'mecanico' && editForm.mecanico_id ? Number(editForm.mecanico_id) : null,
+          cliente_id: editForm.rol === 'cliente' && editForm.cliente_id ? Number(editForm.cliente_id) : null,
           permisos: editPermisos,
         }),
       });
@@ -255,12 +265,14 @@ export default function UsuariosPage() {
                     <td className="py-2.5 px-3 font-medium text-zinc-900">{u.nombre}</td>
                     <td className="py-2.5 px-3 font-mono text-zinc-600">{u.username}</td>
                     <td className="py-2.5 px-3">
-                      <Badge variant={u.rol === 'jefe' ? 'default' : 'secondary'}>
+                      <Badge variant={u.rol === 'jefe' ? 'default' : u.rol === 'cliente' ? 'outline' : 'secondary'}>
                         {ROL_LABELS[u.rol]}
                       </Badge>
                     </td>
                     <td className="py-2.5 px-3 text-zinc-600">
-                      {u.mecanico?.nombre ?? <span className="text-zinc-400">—</span>}
+                      {u.rol === 'mecanico' && (u.mecanico?.nombre ?? <span className="text-zinc-400">—</span>)}
+                      {u.rol === 'cliente' && (u.cliente?.nombre ?? <span className="text-zinc-400">—</span>)}
+                      {u.rol === 'jefe' && <span className="text-zinc-400">—</span>}
                     </td>
                     <td className="py-2.5 px-3 text-zinc-600">
                       {u.rol === 'mecanico' ? (() => {
@@ -347,10 +359,11 @@ export default function UsuariosPage() {
                 id="c-rol"
                 className={SELECT_CLS}
                 value={createForm.rol}
-                onChange={(e) => setCreateForm(f => ({ ...f, rol: e.target.value as 'jefe' | 'mecanico', mecanico_id: '' }))}
+                onChange={(e) => setCreateForm(f => ({ ...f, rol: e.target.value as 'jefe' | 'mecanico' | 'cliente', mecanico_id: '', cliente_id: '' }))}
               >
                 <option value="jefe">Jefe</option>
                 <option value="mecanico">Mecánico</option>
+                <option value="cliente">Cliente</option>
               </select>
             </div>
             {createForm.rol === 'mecanico' && (
@@ -365,6 +378,23 @@ export default function UsuariosPage() {
                   <option value="">Sin vincular</option>
                   {mecanicos.map((m) => (
                     <option key={m.id} value={m.id}>{m.nombre}</option>
+                  ))}
+                </select>
+              </div>
+            )}
+            {createForm.rol === 'cliente' && (
+              <div className="flex flex-col gap-1.5">
+                <Label htmlFor="c-cliente">Cliente vinculado <span className="text-red-500">*</span></Label>
+                <select
+                  id="c-cliente"
+                  className={SELECT_CLS}
+                  value={createForm.cliente_id}
+                  onChange={(e) => setCreateForm(f => ({ ...f, cliente_id: e.target.value }))}
+                  required
+                >
+                  <option value="">Seleccionar cliente...</option>
+                  {clientes.map((c) => (
+                    <option key={c.id} value={c.id}>{c.nombre}</option>
                   ))}
                 </select>
               </div>
@@ -415,10 +445,11 @@ export default function UsuariosPage() {
                 id="e-rol"
                 className={SELECT_CLS}
                 value={editForm.rol}
-                onChange={(e) => setEditForm(f => ({ ...f, rol: e.target.value as 'jefe' | 'mecanico', mecanico_id: '' }))}
+                onChange={(e) => setEditForm(f => ({ ...f, rol: e.target.value as 'jefe' | 'mecanico' | 'cliente', mecanico_id: '', cliente_id: '' }))}
               >
                 <option value="jefe">Jefe</option>
                 <option value="mecanico">Mecánico</option>
+                <option value="cliente">Cliente</option>
               </select>
             </div>
             {editForm.rol === 'mecanico' && (
@@ -433,6 +464,22 @@ export default function UsuariosPage() {
                   <option value="">Sin vincular</option>
                   {mecanicos.map((m) => (
                     <option key={m.id} value={m.id}>{m.nombre}</option>
+                  ))}
+                </select>
+              </div>
+            )}
+            {editForm.rol === 'cliente' && (
+              <div className="flex flex-col gap-1.5">
+                <Label htmlFor="e-cliente">Cliente vinculado</Label>
+                <select
+                  id="e-cliente"
+                  className={SELECT_CLS}
+                  value={editForm.cliente_id}
+                  onChange={(e) => setEditForm(f => ({ ...f, cliente_id: e.target.value }))}
+                >
+                  <option value="">Sin vincular</option>
+                  {clientes.map((c) => (
+                    <option key={c.id} value={c.id}>{c.nombre}</option>
                   ))}
                 </select>
               </div>

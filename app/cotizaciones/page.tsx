@@ -2,7 +2,7 @@
 
 import { useEffect, useState, useCallback } from "react";
 import Link from "next/link";
-import { Plus, Eye, FileText, Wrench, Download } from "lucide-react";
+import { Plus, Eye, FileText, Wrench, Download, MessageCircle, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   Table,
@@ -100,6 +100,27 @@ export default function CotizacionesPage() {
   const [dialogOpen, setDialogOpen] = useState(false);
   const [saving, setSaving] = useState(false);
   const [actionLoading, setActionLoading] = useState<number | null>(null);
+  const [sharingId, setSharingId] = useState<number | null>(null);
+
+  const handleWhatsApp = async (cot: CotizacionRow) => {
+    if (!cot.cliente?.telefono) return;
+    setSharingId(cot.id);
+    try {
+      const res = await fetch(`/api/cotizaciones/${cot.id}/pdf-token`);
+      if (!res.ok) { alert('Error al generar el link'); return; }
+      const { token } = await res.json() as { token: string };
+      const pdfUrl = `${window.location.origin}/api/cotizaciones/${cot.id}/pdf-public?t=${token}`;
+      const digits = cot.cliente.telefono.replace(/\D/g, '');
+      const phone = digits.startsWith('56') ? digits : `56${digits.replace(/^0/, '')}`;
+      const vehiculo = cot.vehiculo
+        ? `${cot.vehiculo.marca} ${cot.vehiculo.modelo}, ${cot.vehiculo.patente}`
+        : '';
+      const msg = `Hola ${cot.cliente.nombre}, le enviamos la cotización para ${vehiculo}, de parte de Taller MecanicOnline:\n${pdfUrl}`;
+      window.open(`https://wa.me/${phone}?text=${encodeURIComponent(msg)}`, '_blank');
+    } finally {
+      setSharingId(null);
+    }
+  };
 
   const exportarExcel = async () => {
     const XLSX = await import('xlsx');
@@ -300,6 +321,21 @@ export default function CotizacionesPage() {
                       >
                         <FileText className="size-4" />
                       </a>
+
+                      {/* WhatsApp */}
+                      {cot.cliente?.telefono && (
+                        <button
+                          onClick={() => handleWhatsApp(cot)}
+                          disabled={sharingId === cot.id}
+                          className="inline-flex items-center justify-center size-7 rounded-[min(var(--radius-md),12px)] text-[#128C7E] hover:bg-[#25D366]/10 transition-colors disabled:opacity-50"
+                          title="Enviar por WhatsApp"
+                        >
+                          {sharingId === cot.id
+                            ? <Loader2 className="size-4 animate-spin" />
+                            : <MessageCircle className="size-4" />
+                          }
+                        </button>
+                      )}
 
                       {/* OT asociada */}
                       {cot.ot_id && cot.ot_numero && (

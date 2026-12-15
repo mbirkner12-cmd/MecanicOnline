@@ -14,8 +14,12 @@ export function ConditionalLayout({ children }: { children: React.ReactNode }) {
 
   const noSidebar = pathname === '/login';
   const isMecanico = session?.rol === 'mecanico';
+  const isCliente = session?.rol === 'cliente' || pathname === '/cliente' || pathname.startsWith('/cliente/');
 
   if (noSidebar) return <>{children}</>;
+
+  // Cliente: sin sidebar, el portal tiene su propio layout completo
+  if (isCliente) return <>{children}</>;
 
   // Mecánico en sus rutas propias: sin wrapper (el layout /mecanico ya lo tiene)
   if (pathname.startsWith('/mecanico')) return <>{children}</>;

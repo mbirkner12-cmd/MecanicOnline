@@ -1,8 +1,8 @@
 'use client';
 
-import { useEffect, useState, useCallback } from 'react';
+import { useEffect, useState, useCallback, useRef } from 'react';
 import Link from 'next/link';
-import { DollarSign, CheckCircle2, Clock, Filter, FileText, AlertTriangle, Eye, X, Package, Wrench, Loader2, ClipboardList, Search, Download } from 'lucide-react';
+import { DollarSign, CheckCircle2, Clock, Filter, FileText, AlertTriangle, Eye, X, Package, Wrench, Loader2, ClipboardList, Search, Download, Upload, ExternalLink, MessageCircle } from 'lucide-react';
 import { EstadoBadgeOT, type EstadoOT } from '@/components/ordenes-trabajo/EstadoBadgeOT';
 
 interface CobroRow {
@@ -13,6 +13,8 @@ interface CobroRow {
   pagado: boolean;
   boleta_creada: boolean;
   tipo_documento: 'boleta' | 'factura';
+  boleta_url: string | null;
+  plazo_pago: string | null;
   fecha_hora_fin: string | null;
   updated_at: string;
   vehiculo: { patente: string; marca: string; modelo: string; anio: number } | null;
@@ -82,6 +84,14 @@ function formatFecha(iso: string | null) {
 
 function parseJSON<T>(raw: string | null | undefined, fallback: T): T {
   try { return JSON.parse(raw ?? '') as T; } catch { return fallback; }
+}
+
+function waLink(telefono: string, nombre: string, otNumero: string, tipoDoc: string, boletaUrl: string): string {
+  // Normalizar número chileno a formato internacional (56XXXXXXXXX)
+  const digits = telefono.replace(/\D/g, '');
+  const phone = digits.startsWith('56') ? digits : `56${digits.replace(/^0/, '')}`;
+  const msg = `Hola ${nombre}, le enviamos la ${tipoDoc} de la orden de trabajo ${otNumero}, de parte de Taller MecanicOnline:\n${boletaUrl}`;
+  return `https://wa.me/${phone}?text=${encodeURIComponent(msg)}`;
 }
 
 // ── Modal de detalle ──────────────────────────────────────────────────────────
@@ -294,6 +304,9 @@ export default function CobrosPage() {
   const [orden, setOrden] = useState<'numero' | 'fecha'>('numero');
   const [actualizando, setActualizando] = useState<number | null>(null);
   const [detalleId, setDetalleId] = useState<number | null>(null);
+  const [subiendoBoleta, setSubiendoBoleta] = useState<number | null>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const uploadForId = useRef<number | null>(null);
 
   const fetchCobros = useCallback(async () => {
     setLoading(true);
@@ -307,7 +320,7 @@ export default function CobrosPage() {
 
   useEffect(() => { fetchCobros(); }, [fetchCobros]);
 
-  async function actualizarPago(id: number, campos: { pagado?: boolean; metodo_pago?: string | null; boleta_creada?: boolean; tipo_documento?: 'boleta' | 'factura' }) {
+  async function actualizarPago(id: number, campos: { pagado?: boolean; metodo_pago?: string | null; boleta_creada?: boolean; tipo_documento?: 'boleta' | 'factura'; plazo_pago?: string | null }) {
     setActualizando(id);
     try {
       await fetch(`/api/ordenes-trabajo/${id}`, {
@@ -318,6 +331,36 @@ export default function CobrosPage() {
       setCobros(prev => prev.map(c => c.id === id ? { ...c, ...campos } : c));
     } finally {
       setActualizando(null);
+    }
+  }
+
+  function triggerBoletaUpload(id: number) {
+    uploadForId.current = id;
+    fileInputRef.current?.click();
+  }
+
+  async function handleBoletaFileChange(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    const id = uploadForId.current;
+    if (!file || id === null) return;
+    e.target.value = '';
+
+    setSubiendoBoleta(id);
+    try {
+      const fd = new FormData();
+      fd.append('file', file);
+      fd.append('ot_id', String(id));
+      const res = await fetch('/api/boleta-upload', { method: 'POST', body: fd });
+      if (!res.ok) {
+        const data = await res.json() as { error?: string };
+        alert(data.error ?? 'Error al subir el archivo');
+        return;
+      }
+      const { url } = await res.json() as { url: string };
+      setCobros(prev => prev.map(c => c.id === id ? { ...c, boleta_url: url, boleta_creada: true } : c));
+    } finally {
+      setSubiendoBoleta(null);
+      uploadForId.current = null;
     }
   }
 
@@ -579,6 +622,59 @@ export default function CobrosPage() {
                               : <><AlertTriangle className="h-3.5 w-3.5" /> Pendiente</>
                             }
                           </button>
+                          {/* Upload / ver PDF boleta */}
+                          {c.boleta_creada && (
+                            <div className="flex items-center gap-1">
+                              <button
+                                disabled={subiendoBoleta === c.id}
+                                onClick={() => triggerBoletaUpload(c.id)}
+                                className="inline-flex items-center gap-1 px-2 py-1 rounded-full text-xs font-medium bg-zinc-100 text-zinc-600 hover:bg-zinc-200 transition-colors disabled:opacity-50"
+                                title="Subir PDF de boleta/factura"
+                              >
+                                {subiendoBoleta === c.id
+                                  ? <Loader2 className="h-3 w-3 animate-spin" />
+                                  : <Upload className="h-3 w-3" />
+                                }
+                                {c.boleta_url ? 'Reemplazar' : 'Subir PDF'}
+                              </button>
+                              {c.boleta_url && (
+                                <>
+                                  <a
+                                    href={c.boleta_url}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    className="inline-flex items-center gap-1 px-2 py-1 rounded-full text-xs font-medium bg-green-100 text-green-700 hover:bg-green-200 transition-colors"
+                                    title="Ver PDF"
+                                  >
+                                    <ExternalLink className="h-3 w-3" /> Ver
+                                  </a>
+                                  {c.cliente?.telefono && (
+                                    <a
+                                      href={waLink(c.cliente.telefono, c.cliente.nombre, c.numero, c.tipo_documento, c.boleta_url)}
+                                      target="_blank"
+                                      rel="noopener noreferrer"
+                                      className="inline-flex items-center gap-1 px-2 py-1 rounded-full text-xs font-medium bg-[#25D366]/10 text-[#128C7E] hover:bg-[#25D366]/20 transition-colors"
+                                      title="Enviar por WhatsApp"
+                                    >
+                                      <MessageCircle className="h-3 w-3" /> WA
+                                    </a>
+                                  )}
+                                </>
+                              )}
+                            </div>
+                          )}
+                          {/* Plazo de pago — solo para facturas */}
+                          {c.tipo_documento === 'factura' && (
+                            <div className="flex items-center gap-1 mt-0.5">
+                              <input
+                                type="date"
+                                value={c.plazo_pago ?? ''}
+                                onChange={e => actualizarPago(c.id, { plazo_pago: e.target.value || null })}
+                                className="text-xs border border-zinc-200 rounded-md px-1.5 py-0.5 text-zinc-600 focus:outline-none focus:ring-1 focus:ring-zinc-400 w-32"
+                                title="Plazo de pago"
+                              />
+                            </div>
+                          )}
                         </div>
                       </td>
                       <td className="px-4 py-3 text-center">
@@ -633,6 +729,15 @@ export default function CobrosPage() {
       {detalleId !== null && (
         <DetalleModal otId={detalleId} onClose={() => setDetalleId(null)} />
       )}
+
+      {/* Hidden file input para boleta/factura PDF */}
+      <input
+        ref={fileInputRef}
+        type="file"
+        accept="application/pdf,image/jpeg,image/jpg,image/png"
+        className="hidden"
+        onChange={handleBoletaFileChange}
+      />
     </>
   );
 }

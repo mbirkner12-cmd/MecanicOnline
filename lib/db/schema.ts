@@ -80,6 +80,8 @@ export const recepciones = sqliteTable('recepciones', {
   }).notNull().default('en_diagnostico'),
   diagnostico_mecanico: text('diagnostico_mecanico'),
   motivo_ingreso: text('motivo_ingreso'),
+  km_proxima_mantencion: integer('km_proxima_mantencion'),
+  proxima_mantencion_nota: text('proxima_mantencion_nota'),
   created_at: text('created_at').default(sql`(datetime('now'))`).notNull(),
   updated_at: text('updated_at').default(sql`(datetime('now'))`).notNull(),
 });
@@ -89,8 +91,9 @@ export const usuarios = sqliteTable('usuarios', {
   nombre: text('nombre').notNull(),
   username: text('username').notNull().unique(),
   password_hash: text('password_hash').notNull(),
-  rol: text('rol', { enum: ['jefe', 'mecanico'] }).notNull(),
+  rol: text('rol', { enum: ['jefe', 'mecanico', 'cliente'] }).notNull(),
   mecanico_id: integer('mecanico_id').references(() => mecanicos.id),
+  cliente_id: integer('cliente_id').references(() => clientes.id),
   activo: integer('activo', { mode: 'boolean' }).default(true).notNull(),
   permisos: text('permisos').default('[]').notNull(),
   created_at: text('created_at').default(sql`(datetime('now'))`).notNull(),
@@ -160,6 +163,9 @@ export const ordenes_trabajo = sqliteTable('ordenes_trabajo', {
   pagado: integer('pagado', { mode: 'boolean' }).default(false).notNull(),
   boleta_creada: integer('boleta_creada', { mode: 'boolean' }).default(false).notNull(),
   tipo_documento: text('tipo_documento', { enum: ['boleta', 'factura'] }).default('boleta').notNull(),
+  boleta_url: text('boleta_url'),
+  plazo_pago: text('plazo_pago'),
+  categorias: text('categorias'),
   created_at: text('created_at').default(sql`(datetime('now'))`).notNull(),
   updated_at: text('updated_at').default(sql`(datetime('now'))`).notNull(),
 });
@@ -262,8 +268,23 @@ export const eventos_calendario = sqliteTable('eventos_calendario', {
   fecha: text('fecha').notNull(), // 'YYYY-MM-DD'
   titulo: text('titulo').notNull(),
   tipo: text('tipo', {
-    enum: ['entrada_vehiculo', 'retiro_vehiculo', 'entrega_vehiculo', 'cotizacion', 'otro'],
+    enum: ['entrada_vehiculo', 'retiro_vehiculo', 'entrega_vehiculo', 'cotizacion', 'otro', 'solicitud_turno'],
   }).notNull().default('otro'),
   descripcion: text('descripcion'),
   created_at: text('created_at').default(sql`(datetime('now'))`).notNull(),
+});
+
+export const solicitudes_turno = sqliteTable('solicitudes_turno', {
+  id: integer('id').primaryKey({ autoIncrement: true }),
+  cliente_id: integer('cliente_id').notNull().references(() => clientes.id),
+  vehiculo_id: integer('vehiculo_id').references(() => vehiculos.id),
+  fecha_solicitada: text('fecha_solicitada').notNull(),
+  hora_preferida: text('hora_preferida'),
+  motivo: text('motivo').notNull(),
+  estado: text('estado', {
+    enum: ['pendiente', 'aceptada', 'rechazada'],
+  }).notNull().default('pendiente'),
+  nota_taller: text('nota_taller'),
+  created_at: text('created_at').default(sql`(datetime('now'))`).notNull(),
+  updated_at: text('updated_at').default(sql`(datetime('now'))`).notNull(),
 });

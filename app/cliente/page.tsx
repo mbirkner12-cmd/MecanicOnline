@@ -47,6 +47,21 @@ interface VehiculoCliente {
   cotizaciones_pendientes: CotizacionPendiente[];
 }
 
+interface CobroCliente {
+  id: number;
+  numero: string;
+  estado: string;
+  pagado: boolean;
+  tipo_documento: string;
+  boleta_url: string | null;
+  plazo_pago: string | null;
+  fecha_hora_fin: string | null;
+  fecha_hora_inicio: string | null;
+  updated_at: string;
+  vehiculo: { id: number; patente: string; marca: string; modelo: string } | null;
+  cot_total: number | null;
+}
+
 interface SolicitudTurno {
   id: number;
   fecha_solicitada: string;
@@ -83,6 +98,8 @@ export default function ClientePortalPage() {
   const [nombre, setNombre] = useState('');
   const [busqueda, setBusqueda] = useState('');
 
+  const [cobros, setCobros] = useState<CobroCliente[]>([]);
+
   // Turnos state
   const [solicitudes, setSolicitudes] = useState<SolicitudTurno[]>([]);
   const [turnoFecha, setTurnoFecha] = useState('');
@@ -111,6 +128,11 @@ export default function ClientePortalPage() {
     fetch('/api/cliente/solicitudes')
       .then(r => r.json() as Promise<SolicitudTurno[]>)
       .then(d => setSolicitudes(Array.isArray(d) ? d : []))
+      .catch(() => {});
+
+    fetch('/api/cliente/cobros')
+      .then(r => r.json() as Promise<CobroCliente[]>)
+      .then(d => setCobros(Array.isArray(d) ? d : []))
       .catch(() => {});
   }, []);
 
@@ -187,18 +209,16 @@ export default function ClientePortalPage() {
     window.location.href = '/login';
   };
 
-  // Datos globales de pago
-  const todasLasOTs = vehiculos.flatMap(v => v.ots.map(o => ({ ...o, vehiculo: v })));
   const todasLasCots = vehiculos.flatMap(v => v.cotizaciones_pendientes.map(c => ({ ...c, vehiculo: v })));
-  const totalPagadoGlobal = todasLasOTs.filter(o => o.pagado).reduce((s, o) => s + (o.cot_total ?? 0), 0);
-  const totalPendienteGlobal = todasLasOTs.filter(o => !o.pagado && (o.estado === 'entregado' || o.estado === 'listo_para_entregar')).reduce((s, o) => s + (o.cot_total ?? 0), 0);
+  const cobrosPendientes = cobros.filter(c => !c.pagado);
+  const cobrosPagados = cobros.filter(c => c.pagado);
+  const totalPagadoGlobal = cobrosPagados.reduce((s, c) => s + (c.cot_total ?? 0), 0);
+  const totalPendienteGlobal = cobrosPendientes.reduce((s, c) => s + (c.cot_total ?? 0), 0);
   const hoy = new Date();
 
-  const totalPendientePagos = todasLasOTs.filter(o => !o.pagado && (o.estado === 'entregado' || o.estado === 'listo_para_entregar')).length;
+  const totalPendientePagos = cobrosPendientes.length;
   const totalCotsPendientes = todasLasCots.length;
   const turnosPendientes = solicitudes.filter(s => s.estado === 'pendiente').length;
-  const turnosConRespuesta = solicitudes.filter(s => s.estado !== 'pendiente').length;
-  void turnosConRespuesta;
 
   return (
     <div className="min-h-screen bg-zinc-50">
@@ -535,13 +555,13 @@ export default function ClientePortalPage() {
                 )}
 
                 {/* OTs pendientes de pago */}
-                {todasLasOTs.filter(o => !o.pagado && (o.estado === 'entregado' || o.estado === 'listo_para_entregar')).length > 0 && (
+                {cobrosPendientes.length > 0 && (
                   <div>
                     <p className="text-sm font-semibold text-zinc-700 mb-3 flex items-center gap-1.5">
                       <Clock className="size-4 text-amber-500" /> Facturas / boletas pendientes de pago
                     </p>
                     <div className="flex flex-col gap-2">
-                      {todasLasOTs.filter(o => !o.pagado && (o.estado === 'entregado' || o.estado === 'listo_para_entregar')).map(ot => {
+                      {cobrosPendientes.map(ot => {
                         const plazoDate = ot.plazo_pago ? new Date(ot.plazo_pago) : null;
                         const vencido = plazoDate && plazoDate < hoy;
                         return (
@@ -559,7 +579,7 @@ export default function ClientePortalPage() {
                                       <Clock className="size-3" /> Pendiente
                                     </span>
                                   )}
-                                  <span className="text-xs text-zinc-400 font-mono">{ot.vehiculo.patente}</span>
+                                  {ot.vehiculo && <span className="text-xs text-zinc-400 font-mono">{ot.vehiculo.patente}</span>}
                                 </div>
                                 {ot.plazo_pago && (
                                   <p className={`text-xs mt-0.5 ${vencido ? 'text-red-600 font-medium' : 'text-zinc-500'}`}>
@@ -590,13 +610,13 @@ export default function ClientePortalPage() {
                 )}
 
                 {/* OTs pagadas */}
-                {todasLasOTs.filter(o => o.pagado).length > 0 && (
+                {cobrosPagados.length > 0 && (
                   <div>
                     <p className="text-sm font-semibold text-zinc-700 mb-3 flex items-center gap-1.5">
                       <CheckCircle className="size-4 text-green-500" /> Pagados
                     </p>
                     <div className="flex flex-col gap-2">
-                      {todasLasOTs.filter(o => o.pagado).map(ot => (
+                      {cobrosPagados.map(ot => (
                         <div key={ot.id} className="bg-white rounded-xl border border-zinc-200 px-5 py-4">
                           <div className="flex items-center justify-between gap-3">
                             <div className="flex flex-col gap-0.5">
@@ -605,7 +625,7 @@ export default function ClientePortalPage() {
                                 <span className="flex items-center gap-1 text-xs font-medium text-green-700 bg-green-50 px-2 py-0.5 rounded-full">
                                   <CheckCircle className="size-3" /> Pagado
                                 </span>
-                                <span className="text-xs text-zinc-400 font-mono">{ot.vehiculo.patente}</span>
+                                {ot.vehiculo && <span className="text-xs text-zinc-400 font-mono">{ot.vehiculo.patente}</span>}
                               </div>
                               <span className="text-xs text-zinc-400">{ot.tipo_documento === 'factura' ? 'Factura' : 'Boleta'} · {formatFecha(ot.fecha_hora_fin ?? ot.fecha_hora_inicio)}</span>
                             </div>
@@ -629,7 +649,7 @@ export default function ClientePortalPage() {
                   </div>
                 )}
 
-                {todasLasOTs.length === 0 && todasLasCots.length === 0 && (
+                {cobros.length === 0 && todasLasCots.length === 0 && (
                   <div className="bg-white rounded-xl border border-zinc-200 p-10 text-center text-zinc-400">
                     Sin movimientos de pago registrados.
                   </div>

@@ -90,15 +90,6 @@ function formatCLP(n: number) {
   return new Intl.NumberFormat('es-CL', { style: 'currency', currency: 'CLP', minimumFractionDigits: 0 }).format(Math.round(n));
 }
 
-async function abrirBoleta(otId: number) {
-  const res = await fetch(`/api/ordenes-trabajo/${otId}/boleta`);
-  if (!res.ok) return;
-  const blob = await res.blob();
-  const url = URL.createObjectURL(blob);
-  window.open(url, '_blank');
-  setTimeout(() => URL.revokeObjectURL(url), 60_000);
-}
-
 export default function ClientePortalPage() {
   const [vehiculos, setVehiculos] = useState<VehiculoCliente[]>([]);
   const [loading, setLoading] = useState(true);
@@ -108,6 +99,8 @@ export default function ClientePortalPage() {
   const [busqueda, setBusqueda] = useState('');
 
   const [cobros, setCobros] = useState<CobroCliente[]>([]);
+  const [boletaViewer, setBoletaViewer] = useState<{ url: string; tipo: string; numero: string } | null>(null);
+  const [cargandoBoleta, setCargandoBoleta] = useState<number | null>(null);
 
   // Turnos state
   const [solicitudes, setSolicitudes] = useState<SolicitudTurno[]>([]);
@@ -198,6 +191,24 @@ export default function ClientePortalPage() {
     } finally {
       setEnviandoTurno(false);
     }
+  };
+
+  const handleAbrirBoleta = async (otId: number, tipo: string, numero: string) => {
+    setCargandoBoleta(otId);
+    try {
+      const res = await fetch(`/api/ordenes-trabajo/${otId}/boleta`);
+      if (!res.ok) return;
+      const blob = await res.blob();
+      const url = URL.createObjectURL(blob);
+      setBoletaViewer({ url, tipo, numero });
+    } finally {
+      setCargandoBoleta(null);
+    }
+  };
+
+  const handleCerrarVisor = () => {
+    if (boletaViewer) URL.revokeObjectURL(boletaViewer.url);
+    setBoletaViewer(null);
   };
 
   const toggle = (id: number) =>
@@ -603,11 +614,12 @@ export default function ClientePortalPage() {
                                 )}
                                 {ot.boleta_url && (
                                   <button
-                                    onClick={() => abrirBoleta(ot.id)}
-                                    className="flex items-center gap-1 text-xs text-zinc-400 hover:text-zinc-700 transition-colors">
+                                    onClick={() => handleAbrirBoleta(ot.id, ot.tipo_documento, ot.numero)}
+                                    disabled={cargandoBoleta === ot.id}
+                                    className="flex items-center gap-1 text-xs text-zinc-400 hover:text-zinc-700 transition-colors disabled:opacity-50">
                                     <FileText className="size-3" />
-                                    {ot.tipo_documento === 'factura' ? 'Ver factura' : 'Ver boleta'}
-                                    <ExternalLink className="size-2.5" />
+                                    {cargandoBoleta === ot.id ? 'Cargando...' : (ot.tipo_documento === 'factura' ? 'Ver factura' : 'Ver boleta')}
+                                    {cargandoBoleta !== ot.id && <ExternalLink className="size-2.5" />}
                                   </button>
                                 )}
                               </div>
@@ -886,6 +898,28 @@ export default function ClientePortalPage() {
           </>
         )}
       </main>
+
+      {/* Visor de documentos inline */}
+      {boletaViewer && (
+        <div className="fixed inset-0 z-50 flex flex-col bg-black/90">
+          <div className="flex items-center justify-between px-4 py-3 bg-zinc-900 shrink-0">
+            <span className="text-white text-sm font-medium">
+              {boletaViewer.tipo === 'factura' ? 'Factura' : 'Boleta'} · {boletaViewer.numero}
+            </span>
+            <button
+              onClick={handleCerrarVisor}
+              className="text-zinc-400 hover:text-white transition-colors p-1"
+            >
+              <X className="size-5" />
+            </button>
+          </div>
+          <iframe
+            src={boletaViewer.url}
+            className="flex-1 w-full border-0"
+            title="Documento"
+          />
+        </div>
+      )}
     </div>
   );
 }

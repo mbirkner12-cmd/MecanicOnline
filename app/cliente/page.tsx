@@ -295,7 +295,7 @@ export default function ClientePortalPage() {
             <div>
               <h1 className="text-2xl font-bold text-zinc-900">Mis vehículos</h1>
               <p className="text-zinc-500 text-sm mt-0.5">
-                {nombre ? `Bienvenido, ${nombre}` : 'Bienvenido'} — historial de servicios de tus vehículos.
+                {nombre ? `Bienvenido, ${nombre}` : 'Bienvenido'} — historial de servicios de sus vehículos.
               </p>
             </div>
 
@@ -323,7 +323,7 @@ export default function ClientePortalPage() {
               </div>
             ) : vehiculos.length === 0 ? (
               <div className="bg-white rounded-xl border border-zinc-200 p-10 text-center text-zinc-400">
-                No hay vehículos registrados para tu cuenta.
+                No hay vehículos registrados para su cuenta.
               </div>
             ) : vehiculosFiltrados.length === 0 ? (
               <div className="bg-white rounded-xl border border-zinc-200 p-10 text-center text-zinc-400">
@@ -664,7 +664,7 @@ export default function ClientePortalPage() {
           <>
             <div>
               <h1 className="text-2xl font-bold text-zinc-900">Solicitar turno</h1>
-              <p className="text-zinc-500 text-sm mt-0.5">Pedí una fecha para traer tu vehículo al taller. Te confirmaremos la disponibilidad.</p>
+              <p className="text-zinc-500 text-sm mt-0.5">Solicite una fecha para traer su vehículo al taller. Le confirmaremos la disponibilidad.</p>
             </div>
 
             {/* Formulario */}
@@ -674,7 +674,7 @@ export default function ClientePortalPage() {
               {turnoEnviado && (
                 <div className="flex items-center gap-2 bg-green-50 border border-green-200 rounded-lg px-4 py-3 text-sm text-green-700">
                   <CheckCircle className="size-4 shrink-0" />
-                  Solicitud enviada. Te avisaremos cuando el taller la confirme.
+                  Solicitud enviada. Le avisaremos cuando el taller la confirme.
                 </div>
               )}
 

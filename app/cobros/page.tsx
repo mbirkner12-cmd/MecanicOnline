@@ -308,6 +308,20 @@ export default function CobrosPage() {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const uploadForId = useRef<number | null>(null);
 
+  const abrirBoleta = async (otId: number) => {
+    const res = await fetch(`/api/ordenes-trabajo/${otId}/boleta`);
+    if (!res.ok) return;
+    const blob = await res.blob();
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.target = '_blank';
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    setTimeout(() => URL.revokeObjectURL(url), 30_000);
+  };
+
   const fetchCobros = useCallback(async () => {
     setLoading(true);
     try {
@@ -639,15 +653,13 @@ export default function CobrosPage() {
                               </button>
                               {c.boleta_url && (
                                 <>
-                                  <a
-                                    href={c.boleta_url}
-                                    target="_blank"
-                                    rel="noopener noreferrer"
+                                  <button
+                                    onClick={() => abrirBoleta(c.id)}
                                     className="inline-flex items-center gap-1 px-2 py-1 rounded-full text-xs font-medium bg-green-100 text-green-700 hover:bg-green-200 transition-colors"
                                     title="Ver PDF"
                                   >
                                     <ExternalLink className="h-3 w-3" /> Ver
-                                  </a>
+                                  </button>
                                   {c.cliente?.telefono && (
                                     <a
                                       href={waLink(c.cliente.telefono, c.cliente.nombre, c.numero, c.tipo_documento, c.boleta_url)}

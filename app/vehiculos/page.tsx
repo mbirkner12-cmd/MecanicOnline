@@ -109,15 +109,6 @@ export default function VehiculosPage() {
     e.preventDefault();
     if (!editando) return;
 
-    // Verificar que si hay texto en el buscador, corresponda al cliente seleccionado
-    const clienteSeleccionado = clienteId !== null
-      ? clientesLista.find(c => c.id === clienteId)
-      : null;
-    if (clienteSearch.trim() && clienteSeleccionado && clienteSearch.trim() !== clienteSeleccionado.nombre) {
-      setErrorMsg("Seleccione un propietario de la lista o limpie el campo de búsqueda.");
-      return;
-    }
-
     setSaving(true);
     setErrorMsg("");
     try {
@@ -138,8 +129,21 @@ export default function VehiculosPage() {
         const data = (await res.json()) as { error?: string };
         throw new Error(data.error ?? "Error al guardar");
       }
+      // Actualizar estado local inmediatamente
+      const nuevoClienteNombre = clienteId !== null
+        ? (clientesLista.find(c => c.id === clienteId)?.nombre ?? clienteSearch)
+        : editando.cliente_nombre;
+      setVehiculos(prev => prev.map(v => v.id === editando.id ? {
+        ...v,
+        patente: form.patente.toUpperCase(),
+        marca: form.marca,
+        modelo: form.modelo,
+        anio: Number(form.anio),
+        kilometraje_actual: Number(form.kilometraje_actual),
+        ...(clienteId !== null ? { cliente_id: clienteId, cliente_nombre: nuevoClienteNombre } : {}),
+      } : v));
       setEditando(null);
-      await fetchVehiculos();
+      fetchVehiculos();
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : "Error al guardar");
     } finally {

@@ -108,6 +108,16 @@ export default function VehiculosPage() {
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     if (!editando) return;
+
+    // Verificar que si hay texto en el buscador, corresponda al cliente seleccionado
+    const clienteSeleccionado = clienteId !== null
+      ? clientesLista.find(c => c.id === clienteId)
+      : null;
+    if (clienteSearch.trim() && clienteSeleccionado && clienteSearch.trim() !== clienteSeleccionado.nombre) {
+      setErrorMsg("Seleccione un propietario de la lista o limpie el campo de búsqueda.");
+      return;
+    }
+
     setSaving(true);
     setErrorMsg("");
     try {
@@ -359,7 +369,7 @@ export default function VehiculosPage() {
                   <input
                     type="text"
                     value={clienteSearch}
-                    onChange={e => { setClienteSearch(e.target.value); setClienteId(null); setShowClienteDrop(true); }}
+                    onChange={e => { setClienteSearch(e.target.value); setShowClienteDrop(true); }}
                     onFocus={() => setShowClienteDrop(true)}
                     onBlur={() => setTimeout(() => setShowClienteDrop(false), 150)}
                     placeholder="Buscar cliente por nombre o RUT..."

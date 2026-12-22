@@ -2,7 +2,8 @@
 
 import { useEffect, useState, useCallback, useRef } from "react";
 import { useRouter } from "next/navigation";
-import { Car, Pencil, Download, Search, X } from "lucide-react";
+import { Car, Pencil, Download, Search, X, UserPlus } from "lucide-react";
+import { formatRut, formatPhone } from "@/lib/format";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -65,6 +66,10 @@ export default function VehiculosPage() {
   const [clientesLista, setClientesLista] = useState<{ id: number; nombre: string; rut: string | null }[]>([]);
   const [showClienteDrop, setShowClienteDrop] = useState(false);
   const clienteRef = useRef<HTMLDivElement>(null);
+  const [creandoCliente, setCreandoCliente] = useState(false);
+  const [nuevoClienteForm, setNuevoClienteForm] = useState({ nombre: "", rut: "", telefono: "", direccion: "" });
+  const [savingCliente, setSavingCliente] = useState(false);
+  const [errorCliente, setErrorCliente] = useState("");
 
   const fetchVehiculos = useCallback(async () => {
     setLoading(true);
@@ -96,6 +101,9 @@ export default function VehiculosPage() {
     setClienteId(v.cliente_id);
     setClienteSearch(v.cliente_nombre ?? "");
     setShowClienteDrop(false);
+    setCreandoCliente(false);
+    setNuevoClienteForm({ nombre: "", rut: "", telefono: "", direccion: "" });
+    setErrorCliente("");
     setErrorMsg("");
     if (clientesLista.length === 0) {
       fetch("/api/clientes")
@@ -148,6 +156,39 @@ export default function VehiculosPage() {
       setErrorMsg(err instanceof Error ? err.message : "Error al guardar");
     } finally {
       setSaving(false);
+    }
+  }
+
+  async function handleCrearCliente() {
+    if (!nuevoClienteForm.nombre.trim() || !nuevoClienteForm.rut.trim()) {
+      setErrorCliente("Nombre y RUT son requeridos.");
+      return;
+    }
+    setSavingCliente(true);
+    setErrorCliente("");
+    try {
+      const res = await fetch("/api/clientes", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          nombre: nuevoClienteForm.nombre.trim(),
+          rut: nuevoClienteForm.rut.trim(),
+          telefono: nuevoClienteForm.telefono || null,
+          direccion: nuevoClienteForm.direccion || null,
+          whatsapp: nuevoClienteForm.telefono || null,
+        }),
+      });
+      const data = await res.json() as { id: number; nombre: string; rut: string | null; error?: string };
+      if (!res.ok) throw new Error(data.error ?? "Error al crear cliente");
+      setClientesLista(prev => [...prev, { id: data.id, nombre: data.nombre, rut: data.rut }]);
+      setClienteId(data.id);
+      setClienteSearch(data.nombre);
+      setCreandoCliente(false);
+      setNuevoClienteForm({ nombre: "", rut: "", telefono: "", direccion: "" });
+    } catch (err) {
+      setErrorCliente(err instanceof Error ? err.message : "Error al crear cliente");
+    } finally {
+      setSavingCliente(false);
     }
   }
 
@@ -409,6 +450,76 @@ export default function VehiculosPage() {
               </div>
               {clienteId !== null && clienteId !== editando?.cliente_id && (
                 <p className="text-xs text-amber-600">El propietario cambiará al guardar</p>
+              )}
+              {!creandoCliente ? (
+                <button
+                  type="button"
+                  onClick={() => { setCreandoCliente(true); setClienteSearch(""); setClienteId(null); }}
+                  className="flex items-center gap-1.5 text-xs text-blue-600 hover:text-blue-800 transition-colors self-start"
+                >
+                  <UserPlus className="h-3.5 w-3.5" /> Crear nuevo cliente
+                </button>
+              ) : (
+                <div className="rounded-lg border border-blue-200 bg-blue-50/50 p-3 flex flex-col gap-3">
+                  <div className="flex items-center justify-between">
+                    <p className="text-xs font-semibold text-blue-800">Nuevo cliente</p>
+                    <button type="button" onClick={() => { setCreandoCliente(false); setErrorCliente(""); }} className="text-zinc-400 hover:text-zinc-600">
+                      <X className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
+                  <div className="grid grid-cols-2 gap-2">
+                    <div className="flex flex-col gap-1">
+                      <label className="text-xs font-medium text-zinc-600">Nombre *</label>
+                      <input
+                        type="text"
+                        value={nuevoClienteForm.nombre}
+                        onChange={e => setNuevoClienteForm(f => ({ ...f, nombre: e.target.value }))}
+                        className="border border-zinc-300 rounded-md px-2.5 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-zinc-400"
+                      />
+                    </div>
+                    <div className="flex flex-col gap-1">
+                      <label className="text-xs font-medium text-zinc-600">RUT *</label>
+                      <input
+                        type="text"
+                        value={nuevoClienteForm.rut}
+                        onChange={e => setNuevoClienteForm(f => ({ ...f, rut: e.target.value }))}
+                        onBlur={e => setNuevoClienteForm(f => ({ ...f, rut: formatRut(e.target.value) }))}
+                        placeholder="12.345.678-9"
+                        className="border border-zinc-300 rounded-md px-2.5 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-zinc-400"
+                      />
+                    </div>
+                    <div className="flex flex-col gap-1">
+                      <label className="text-xs font-medium text-zinc-600">Teléfono</label>
+                      <input
+                        type="text"
+                        value={nuevoClienteForm.telefono}
+                        onChange={e => setNuevoClienteForm(f => ({ ...f, telefono: e.target.value }))}
+                        onBlur={e => setNuevoClienteForm(f => ({ ...f, telefono: formatPhone(e.target.value) }))}
+                        placeholder="+56 9 1234 5678"
+                        className="border border-zinc-300 rounded-md px-2.5 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-zinc-400"
+                      />
+                    </div>
+                    <div className="flex flex-col gap-1">
+                      <label className="text-xs font-medium text-zinc-600">Dirección</label>
+                      <input
+                        type="text"
+                        value={nuevoClienteForm.direccion}
+                        onChange={e => setNuevoClienteForm(f => ({ ...f, direccion: e.target.value }))}
+                        className="border border-zinc-300 rounded-md px-2.5 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-zinc-400"
+                      />
+                    </div>
+                  </div>
+                  {errorCliente && <p className="text-xs text-red-600">{errorCliente}</p>}
+                  <button
+                    type="button"
+                    onClick={handleCrearCliente}
+                    disabled={savingCliente}
+                    className="self-start flex items-center gap-1.5 bg-blue-600 text-white text-xs font-medium rounded-md px-3 py-1.5 hover:bg-blue-700 transition-colors disabled:opacity-50"
+                  >
+                    <UserPlus className="h-3 w-3" />
+                    {savingCliente ? "Creando..." : "Crear y seleccionar"}
+                  </button>
+                </div>
               )}
             </div>
 
